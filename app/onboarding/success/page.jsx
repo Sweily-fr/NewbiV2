@@ -180,11 +180,22 @@ function SuccessContent() {
             // Conversion Google Ads « Essai démarré » : seulement quand
             // l'essai de l'inscription est confirmé chez Stripe
             if (data.trialConversion && data.subscriptionId) {
-              trackTrialStartConversion({
+              const sent = trackTrialStartConversion({
                 subscriptionId: data.subscriptionId,
                 value: data.trialConversion.value,
                 currency: data.trialConversion.currency,
               });
+              // Marquée envoyée : le tableau de bord ne la renverra pas
+              // (cf. TrialConversionFallback).
+              if (sent) {
+                fetch("/api/google-ads/trial-conversion", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    subscriptionId: data.subscriptionId,
+                  }),
+                }).catch(() => {});
+              }
             }
 
             // Refresh client session & set the newly created org as active.
