@@ -60,6 +60,9 @@ const ADS_LP_PATHS = [
   "/lp/facturation-electronique",
   "/lp/facturation-auto-entrepreneur",
   "/lp/gestion",
+  "/lp/campagnes-email",
+  "/lp/prospection",
+  "/lp/prise-de-rendez-vous",
 ];
 
 const menuItems = [
