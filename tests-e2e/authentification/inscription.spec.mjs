@@ -1,18 +1,17 @@
 /**
- * Inscription : le formulaire e-mail (tous les champs) puis l'étape « Votre
- * entreprise » (avec le SIRET trouvé dans l'annuaire, sans SIRET, formes
- * juridiques). Le paiement (offre puis Stripe) n'est pas joignable dans les
- * tests : chaque parcours s'arrête au choix de l'offre, données vérifiées en
- * base (user.onboardingStep, user.onboardingData).
+ * Inscription : le formulaire e-mail (tous les champs) puis l'écran d'essai
+ * (nom de l'entreprise, sans SIRET ni choix d'offre, plan Standard avec
+ * 7 jours gratuits). Stripe n'est pas joignable dans les tests : l'appel de
+ * paiement est simulé et chaque parcours s'arrête avant Stripe, données
+ * vérifiées en base (user.onboardingStep, user.onboardingData).
  *
- * Comptes : un nouvel e-mail par cas pour le formulaire ; pour l'étape
- * entreprise, des comptes déjà inscrits (étape « workspace »), remis à cette
+ * Comptes : un nouvel e-mail par cas pour le formulaire ; pour l'écran
+ * d'essai, des comptes déjà inscrits (étape « workspace »), remis à cette
  * étape avant chaque test.
  */
 import { test, expect, etape } from "../outils.mjs";
 import { base } from "../base.mjs";
 import { COMPTES_AUTH } from "../donnees/lot-parametres-auth.mjs";
-import { FORMES_INSCRIPTION, siretDeForme } from "../donnees/annuaire.mjs";
 import {
   attendreQuota,
   connecteAvecConsentement,
@@ -40,6 +39,8 @@ const LIEN_CASSE = /politique-confidentialite|status of 4\d\d.*\/api\/auth\//;
 const MESSAGE_EMAIL =
   "Veuillez saisir une adresse email valide pour continuer.";
 const MESSAGE_MDP = /mot de passe/i;
+const NOM_ENTREPRISE = "Ex. : Studio Dupont ou Jean Dupont";
+const DEMARRER = "Démarrer mes 7 jours gratuits";
 
 async function formulaireInscription(page) {
   await ouvrirInscription(
@@ -165,15 +166,15 @@ test.describe("Inscription par e-mail : tous les champs", () => {
     test(`${cas} : accepté, compte créé`, async ({ page }) => {
       await inscrire(page, email, mdp);
       await expect(
-        page.getByPlaceholder("Nom de l'entreprise, SIRET ou SIREN..."),
-        "L'inscription n'est pas passée à l'étape entreprise",
+        page.getByPlaceholder(NOM_ENTREPRISE),
+        "L'inscription n'est pas passée à l'écran d'essai",
       ).toBeVisible({ timeout: 30_000 });
       const u = await utilisateur({ email: email.toLowerCase() });
       expect(u?.email, "Compte absent de la base").toBe(email.toLowerCase());
     });
   }
 
-  test("Inscription réussie : compte créé à l'étape « Votre entreprise », e-mail à vérifier", async ({
+  test("Inscription réussie : compte créé, écran d'essai, e-mail à vérifier", async ({
     page,
   }) => {
     await inscrire(
@@ -181,13 +182,15 @@ test.describe("Inscription par e-mail : tous les champs", () => {
       "nouvelle-inscription@e2e.test",
       "Nouvelle-Inscription-2026!",
     );
-    await expect(
-      page.getByPlaceholder("Nom de l'entreprise, SIRET ou SIREN..."),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByPlaceholder(NOM_ENTREPRISE)).toBeVisible({
+      timeout: 30_000,
+    });
     const u = await utilisateur({ email: "nouvelle-inscription@e2e.test" });
     expect(u?.onboardingStep).toBe("workspace");
     expect(u?.emailVerified).toBe(false);
-    const compte = await (await base())
+    const compte = await (
+      await base()
+    )
       .collection("account")
       .findOne({ userId: u._id, providerId: "credential" });
     expect(compte?.password, "Mot de passe non haché ou absent").toMatch(
@@ -208,33 +211,60 @@ test.describe("Inscription par e-mail : tous les champs", () => {
       "Aucun message pour une adresse déjà inscrite",
     ).toBeVisible();
     expect(
-      await (await base())
+      await (
+        await base()
+      )
         .collection("user")
         .countDocuments({ email: COMPTES_AUTH.connexion.utilisateur.email }),
     ).toBe(1);
   });
 });
 
-// --- Étape « Votre entreprise » -------------------------------------------------
+// --- Écran d'essai (nom de l'entreprise, plan Standard, 7 jours gratuits) -----
 
-/** Remet un compte à l'étape « workspace », sans données d'inscription. */
-async function aLEtapeEntreprise(compte) {
-  await (await base())
+/** Remet un compte à l'étape « workspace », avec ou sans données d'inscription. */
+async function aLEtapeEntreprise(
+  compte,
+  { etape: pas = "workspace", donnees } = {},
+) {
+  await (
+    await base()
+  )
     .collection("user")
     .updateOne(
       { _id: compte.utilisateur._id },
-      { $set: { onboardingStep: "workspace" }, $unset: { onboardingData: "" } },
+      donnees
+        ? {
+            $set: {
+              onboardingStep: pas,
+              onboardingData: JSON.stringify(donnees),
+            },
+          }
+        : { $set: { onboardingStep: pas }, $unset: { onboardingData: "" } },
     );
 }
 
-async function etapeEntreprise(page) {
-  await ouvrirInscription(
-    page,
-    page.getByPlaceholder(/Nom de l'entreprise, SIRET ou SIREN/),
-  );
+async function ecranEssai(page) {
+  await ouvrirInscription(page, page.getByPlaceholder(NOM_ENTREPRISE));
 }
 
-test.describe("Inscription : étape « Votre entreprise » sans SIRET", () => {
+/**
+ * Stripe n'est pas joignable dans les tests : l'appel de paiement est simulé
+ * (refus), la page reste sur l'écran d'essai. Renvoie les corps envoyés.
+ */
+async function simulerPaiement(page) {
+  const corps = [];
+  await page.route("**/api/create-org-subscription", (route) => {
+    corps.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 200,
+      json: { error: "Paiement simulé (test)" },
+    });
+  });
+  return corps;
+}
+
+test.describe("Inscription : écran d'essai sans SIRET ni choix d'offre", () => {
   test.use({
     storageState: connecteAvecConsentement(
       COMPTES_AUTH.inscriptionSansSiret.token,
@@ -243,17 +273,16 @@ test.describe("Inscription : étape « Votre entreprise » sans SIRET", () => {
   });
   test.beforeEach(() => aLEtapeEntreprise(COMPTES_AUTH.inscriptionSansSiret));
 
-  test("Entreprise en cours d'immatriculation : nom libre, inscription poursuivie", async ({
+  test("Nom libre : entreprise sans SIRET, plan Standard mensuel, paiement Stripe demandé", async ({
     page,
   }) => {
-    await etapeEntreprise(page);
+    const paiements = await simulerPaiement(page);
+    await ecranEssai(page);
+    await expect(page.getByPlaceholder(/SIRET ou SIREN/)).toHaveCount(0);
     await page
-      .getByRole("button", { name: "Continuer sans SIRET" })
-      .first()
-      .click();
-    const nom = page.getByPlaceholder("Ex. : Studio Dupont ou Jean Dupont");
-    await nom.fill("Atelier Lecœur en création");
-    await page.getByRole("button", { name: "Continuer", exact: true }).click();
+      .getByPlaceholder(NOM_ENTREPRISE)
+      .fill("Atelier Lecœur en création");
+    await page.getByRole("button", { name: DEMARRER }).click();
     await expect
       .poll(
         async () =>
@@ -263,180 +292,101 @@ test.describe("Inscription : étape « Votre entreprise » sans SIRET", () => {
             })
           )?.onboardingStep,
       )
-      .toBe("plan");
+      .toBe("recap");
     const donnees = donneesInscription(
       await utilisateur({
         _id: COMPTES_AUTH.inscriptionSansSiret.utilisateur._id,
       }),
     );
-    expect(donnees?.companyName).toBe("Atelier Lecœur en création");
-    expect(donnees?.siret ?? "").toBe("");
-  });
-
-  test("Sans SIRET et sans nom : « Continuer » reste impossible", async ({
-    page,
-  }) => {
-    await etapeEntreprise(page);
-    await page
-      .getByRole("button", { name: "Continuer sans SIRET" })
-      .first()
-      .click();
-    await page
-      .getByPlaceholder("Ex. : Studio Dupont ou Jean Dupont")
-      .fill("   ");
-    await expect(
-      page.getByRole("button", { name: "Continuer", exact: true }),
-    ).toBeDisabled();
-  });
-});
-
-test.describe("Inscription : étape « Votre entreprise » avec le SIRET", () => {
-  test.use({
-    storageState: connecteAvecConsentement(
-      COMPTES_AUTH.inscriptionAvecSiret.token,
-    ),
-    erreursConsoleAutorisees: LIEN_CASSE,
-  });
-  test.beforeEach(() => aLEtapeEntreprise(COMPTES_AUTH.inscriptionAvecSiret));
-
-  test("Entreprise trouvée dans l'annuaire : SIRET, adresse et nom repris", async ({
-    page,
-  }) => {
-    await etapeEntreprise(page);
-    await page
-      .getByPlaceholder(/Nom de l'entreprise, SIRET ou SIREN/)
-      .fill("Studio graphique");
-    await page
-      .getByRole("button", { name: /STUDIO GRAPHIQUE ORION/ })
-      .first()
-      .click();
-    await page.getByRole("button", { name: "Continuer", exact: true }).click();
-    await expect
-      .poll(
-        async () =>
-          (
-            await utilisateur({
-              _id: COMPTES_AUTH.inscriptionAvecSiret.utilisateur._id,
-            })
-          )?.onboardingStep,
-      )
-      .toBe("plan");
-    const donnees = donneesInscription(
-      await utilisateur({
-        _id: COMPTES_AUTH.inscriptionAvecSiret.utilisateur._id,
-      }),
-    );
     expect(donnees).toMatchObject({
-      siret: "82345678900021",
-      siren: "823456789",
-      addressZipCode: "75011",
-      addressCity: "PARIS",
+      companyName: "Atelier Lecœur en création",
+      selectedPlan: "freelance",
+      isAnnual: false,
+    });
+    expect(donnees?.siret ?? "").toBe("");
+    await expect.poll(() => paiements.length).toBe(1);
+    expect(paiements[0]?.organizationData).toMatchObject({
+      type: "onboarding",
+      planName: "freelance",
+      isAnnual: false,
+      companyName: "Atelier Lecœur en création",
     });
   });
 
-  test("Entreprise déjà inscrite (même SIRET qu'un autre espace) : refusée avec un message", async ({
-    page,
-  }) => {
-    // Annuaire de ce test : une entreprise au SIRET déjà porté par les espaces de test.
-    await page.route("**/api/search-companies?**", (route) =>
-      route.fulfill({
-        status: 200,
-        json: {
-          results: [
-            {
-              siren: "987654321",
-              nom_complet: "SOCIETE DEJA INSCRITE",
-              nom_raison_sociale: "SOCIETE DEJA INSCRITE",
-              nature_juridique: "5710",
-              etat_administratif: "A",
-              siege: {
-                siret: "98765432100012",
-                adresse: "1 RUE DE LA PAIX 75001 PARIS",
-                code_postal: "75001",
-                libelle_commune: "PARIS",
-              },
-            },
-          ],
-          total_results: 1,
-        },
-      }),
-    );
-    await etapeEntreprise(page);
-    await page
-      .getByPlaceholder(/Nom de l'entreprise, SIRET ou SIREN/)
-      .fill("Société déjà");
-    await page
-      .getByRole("button", { name: /SOCIETE DEJA INSCRITE/ })
-      .first()
-      .click();
-    await expect(
-      page.getByText(/Demandez une invitation à l'administrateur/).first(),
-      "Aucun message pour un SIRET déjà inscrit",
-    ).toBeVisible();
+  test("Sans nom : le bouton reste impossible", async ({ page }) => {
+    await ecranEssai(page);
+    await page.getByPlaceholder(NOM_ENTREPRISE).fill("   ");
+    await expect(page.getByRole("button", { name: DEMARRER })).toBeDisabled();
   });
 });
 
-test.describe("Inscription : forme juridique reprise de l'annuaire", () => {
+test.describe("Inscription : mentions de l'essai gratuit", () => {
   test.use({
     storageState: connecteAvecConsentement(
       COMPTES_AUTH.inscriptionFormes.token,
     ),
     erreursConsoleAutorisees: LIEN_CASSE,
   });
+  test.beforeEach(() => aLEtapeEntreprise(COMPTES_AUTH.inscriptionFormes));
 
-  // Mêmes entreprises dans le registre du serveur (donnees/annuaire.mjs)
-  for (const [code, forme, nom] of FORMES_INSCRIPTION) {
-    test(`Nature juridique ${code} : forme « ${forme} » enregistrée`, async ({
+  test("7 jours gratuits, 0 € aujourd'hui, 18 € ensuite sauf offre supérieure", async ({
+    page,
+  }) => {
+    await ecranEssai(page);
+    await etape(
       page,
-    }) => {
-      await aLEtapeEntreprise(COMPTES_AUTH.inscriptionFormes);
-      const siret = siretDeForme(code);
-      await page.route("**/api/search-companies?**", (route) =>
-        route.fulfill({
-          status: 200,
-          json: {
-            results: [
-              {
-                siren: siret.slice(0, 9),
-                nom_complet: nom,
-                nom_raison_sociale: nom,
-                nature_juridique: code,
-                etat_administratif: "A",
-                siege: {
-                  siret,
-                  adresse: "3 RUE DES FORMES 69002 LYON",
-                  code_postal: "69002",
-                  libelle_commune: "LYON",
-                },
-              },
-            ],
-            total_results: 1,
-          },
-        }),
-      );
-      await etapeEntreprise(page);
-      await page
-        .getByPlaceholder(/Nom de l'entreprise, SIRET ou SIREN/)
-        .fill(nom.slice(0, 8));
-      await page
-        .getByRole("button", { name: new RegExp(nom) })
-        .first()
-        .click();
-      await page
-        .getByRole("button", { name: "Continuer", exact: true })
-        .click();
-      await etape(page, "Forme juridique enregistrée", async () => {
-        await expect
-          .poll(
-            async () =>
-              donneesInscription(
-                await utilisateur({
-                  _id: COMPTES_AUTH.inscriptionFormes.utilisateur._id,
-                }),
-              )?.legalForm,
-          )
-          .toBe(forme);
-      });
+      "Essai gratuit et premier prélèvement annoncés",
+      async () => {
+        await expect(
+          page.getByRole("heading", {
+            name: "Essayez Newbi gratuitement pendant 7 jours",
+          }),
+        ).toBeVisible();
+        await expect(
+          page.getByText(/vous ne serez jamais prélevé/),
+        ).toBeVisible();
+        await expect(page.getByText("À payer aujourd'hui")).toBeVisible();
+        await expect(page.getByText(/18\s€ TTC\/mois/).first()).toBeVisible();
+        await expect(
+          page.getByText(
+            /sauf si vous\s+désirez passer entre-temps à une offre supérieure/,
+          ),
+        ).toBeVisible();
+      },
+      { capture: "ecran" },
+    );
+  });
+});
+
+test.describe("Inscription commencée avant la refonte", () => {
+  test.use({
+    storageState: connecteAvecConsentement(
+      COMPTES_AUTH.inscriptionAvecSiret.token,
+    ),
+    erreursConsoleAutorisees: LIEN_CASSE,
+  });
+
+  test("Ancienne étape « choix de l'offre » : écran d'essai, nom repris, toujours Standard", async ({
+    page,
+  }) => {
+    await aLEtapeEntreprise(COMPTES_AUTH.inscriptionAvecSiret, {
+      etape: "plan",
+      donnees: {
+        companyName: "Studio repris",
+        selectedPlan: "pme",
+        isAnnual: true,
+      },
     });
-  }
+    const paiements = await simulerPaiement(page);
+    await ecranEssai(page);
+    await expect(page.getByPlaceholder(NOM_ENTREPRISE)).toHaveValue(
+      "Studio repris",
+    );
+    await page.getByRole("button", { name: DEMARRER }).click();
+    await expect.poll(() => paiements.length).toBe(1);
+    expect(paiements[0]?.organizationData).toMatchObject({
+      planName: "freelance",
+      isAnnual: false,
+    });
+  });
 });
