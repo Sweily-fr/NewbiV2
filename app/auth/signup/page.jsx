@@ -13,7 +13,15 @@ import SEOHead from "@/src/components/seo/seo-head";
 import { JsonLd } from "@/src/components/seo/seo-metadata";
 import { useAuthSEO } from "@/src/hooks/use-seo";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Building2, Loader2, Gift, Bell, CreditCard } from "lucide-react";
+import {
+  Building2,
+  Loader2,
+  Gift,
+  Bell,
+  CreditCard,
+  Check,
+  Lock,
+} from "lucide-react";
 import { useSession, performLogout } from "@/src/lib/auth-client";
 import { getOnboardingStep, parseOnboardingData } from "@/src/lib/onboarding";
 import { PLANS_DISPLAY, formatAmount } from "@/src/lib/plans-display";
@@ -425,7 +433,7 @@ function SignUpPageContent() {
       <SEOHead {...seoData} />
       <JsonLd jsonLd={seoData.jsonLd} />
       <main
-        className="relative flex min-h-[100dvh] flex-col items-center justify-center px-4 py-16 md:px-6 md:py-12 overflow-x-hidden"
+        className={`relative flex min-h-[100dvh] flex-col items-center justify-center px-4 md:px-6 overflow-x-hidden ${view === "trial" ? "pt-16 pb-44 md:py-16" : "py-16 md:py-12"}`}
         style={{ backgroundColor: "rgb(251, 251, 252)" }}
       >
         {/* Header: logout + email (écran d'activation de l'essai) */}
@@ -454,7 +462,9 @@ function SignUpPageContent() {
           className="flex flex-col items-center w-full transition-all duration-200 ease-in-out"
           style={{
             opacity: isAnimating ? 0 : 1,
-            transform: isAnimating ? "scale(0.97)" : "scale(1)",
+            // Pas de transform au repos : il ferait du conteneur le repère du
+            // bouton fixé en bas de l'écran sur mobile.
+            transform: isAnimating ? "scale(0.97)" : "none",
           }}
         >
           {/* Logo — hidden on the trial view */}
@@ -466,24 +476,18 @@ function SignUpPageContent() {
             />
           )}
 
-          {view === "trial" && (
-            <div className="mb-4 flex justify-center">
-              <TrialBadge>
-                {SIGNUP_TRIAL_DAYS} jours gratuits · 0 € aujourd'hui ·
-                résiliable à tout moment
-              </TrialBadge>
-            </div>
+          {/* Title (l'écran d'essai a sa propre mise en page) */}
+          {view !== "trial" && (
+            <>
+              <h1
+                className="font-medium text-center text-lg md:text-xl mb-1"
+                style={{ color: "#2f2f31" }}
+              >
+                {titles[view]}
+              </h1>
+              <div className="mb-6" />
+            </>
           )}
-
-          {/* Title */}
-          <h1
-            className={`font-medium text-center ${view === "trial" ? "text-2xl md:text-3xl mb-3 max-w-[460px]" : "text-lg md:text-xl mb-1"}`}
-            style={{ color: "#2f2f31" }}
-          >
-            {titles[view]}
-          </h1>
-
-          {view !== "trial" && <div className="mb-6" />}
 
           {/* ─── View: Signup (Google + Apple + Email buttons) ───
               Apple est proposé ici parce que l'app iOS offre « Se connecter
@@ -529,118 +533,160 @@ function SignUpPageContent() {
               Nom de l'entreprise + récapitulatif de l'essai sur le plan
               Standard, puis carte sur Stripe. */}
           {view === "trial" && (
-            <form onSubmit={handleStartTrial} className="w-full max-w-[440px]">
-              <p className="text-[14px] text-muted-foreground text-center mb-8 leading-relaxed">
-                Toutes les fonctionnalités du plan {SIGNUP_PLAN.displayName},
-                sans rien payer aujourd'hui.{" "}
-                <strong className="font-medium text-foreground">
-                  Résiliez avant le{" "}
-                  <span className="whitespace-nowrap">{chargeDateLabel}</span>{" "}
-                  et vous ne serez jamais prélevé.
-                </strong>
-              </p>
-
-              {/* Nom de l'entreprise (seule information demandée) */}
-              <div className="space-y-1.5 mb-8">
-                <Label
-                  htmlFor="signup-company-name"
-                  className="text-[13px] text-muted-foreground"
+            <form
+              onSubmit={handleStartTrial}
+              className="grid w-full max-w-[440px] gap-8 md:max-w-[960px] md:grid-cols-[minmax(0,1fr)_400px] md:gap-x-16 md:gap-y-6 md:[grid-template-areas:'intro_card''cta_card''legal_card']"
+            >
+              {/* Accroche + nom de l'entreprise (seule information demandée) */}
+              <div className="md:[grid-area:intro] md:self-end">
+                <div className="mb-4 flex justify-center md:justify-start">
+                  <TrialBadge>
+                    {SIGNUP_TRIAL_DAYS} jours gratuits · 0 € aujourd'hui ·
+                    résiliable à tout moment
+                  </TrialBadge>
+                </div>
+                <h1
+                  className="mb-3 text-center text-[28px] font-medium leading-tight tracking-tight md:text-left md:text-[38px] [text-wrap:balance]"
+                  style={{ color: "#2f2f31" }}
                 >
-                  Nom de votre entreprise ou vos prénom et nom
-                </Label>
-                <div className="relative">
-                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                  <Input
-                    id="signup-company-name"
-                    value={companyName}
-                    onChange={handleCompanyNameChange}
-                    placeholder="Ex. : Studio Dupont ou Jean Dupont"
-                    maxLength={200}
-                    className="h-11 rounded-lg pl-10 bg-white"
-                    autoFocus
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Pas besoin de SIRET pour commencer : vous le renseignerez plus
-                  tard dans les paramètres de l'entreprise.
+                  {titles.trial}
+                </h1>
+                <p className="mb-8 text-center text-[15px] leading-relaxed text-muted-foreground md:text-left">
+                  Toutes les fonctionnalités du plan {SIGNUP_PLAN.displayName},
+                  sans rien payer aujourd'hui.{" "}
+                  <strong className="font-medium text-foreground">
+                    Résiliez avant le{" "}
+                    <span className="whitespace-nowrap">{chargeDateLabel}</span>{" "}
+                    et vous ne serez jamais prélevé.
+                  </strong>
                 </p>
-              </div>
 
-              {/* Déroulé de l'essai. Le rappel est l'e-mail envoyé sur
-                  `customer.subscription.trial_will_end`, que Stripe émet
-                  3 jours avant la fin de l'essai. */}
-              <ol className="mb-8 space-y-4">
-                <TrialStep
-                  icon={Gift}
-                  highlight
-                  title="Aujourd'hui : 0 €"
-                  text={`Accès complet au plan ${SIGNUP_PLAN.displayName} pendant ${SIGNUP_TRIAL_DAYS} jours, sans prélèvement.`}
-                />
-                <TrialStep
-                  icon={Bell}
-                  title="3 jours avant la fin"
-                  text="Un e-mail vous rappelle la date du premier prélèvement."
-                />
-                <TrialStep
-                  icon={CreditCard}
-                  title={`Le ${chargeDateLabel}`}
-                  text={`Premier prélèvement de ${monthlyLabel} (plan ${SIGNUP_PLAN.displayName}), sauf si vous désirez passer à une offre supérieure d'ici là. Rien n'est prélevé si vous résiliez avant.`}
-                  last
-                />
-              </ol>
-
-              {/* Recap lines */}
-              <div className="space-y-3 mb-8 rounded-xl border border-border/60 bg-white p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-[13px] text-muted-foreground">
-                    Plan
-                  </span>
-                  <span className="text-[13px] text-foreground">
-                    {SIGNUP_PLAN.displayName} · facturation mensuelle
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[13px] text-muted-foreground">
-                    À partir du {chargeDateLabel}
-                  </span>
-                  <span className="text-[13px] text-foreground">
-                    {monthlyLabel}
-                  </span>
-                </div>
-                <div className="border-t border-border/40" />
-                <div className="flex items-center justify-between">
-                  <span className="text-[15px] text-foreground font-medium">
-                    À payer aujourd'hui
-                  </span>
-                  <span className="text-[18px] font-semibold text-[#5A50FF]">
-                    0 €
-                  </span>
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="signup-company-name"
+                    className="text-[13px] text-muted-foreground"
+                  >
+                    Nom de votre entreprise ou vos prénom et nom
+                  </Label>
+                  <div className="relative">
+                    <Building2 className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="signup-company-name"
+                      value={companyName}
+                      onChange={handleCompanyNameChange}
+                      placeholder="Ex. : Studio Dupont ou Jean Dupont"
+                      maxLength={200}
+                      className="h-12 rounded-xl bg-white pl-10 text-[15px]"
+                      autoFocus
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Pas besoin de SIRET pour commencer : vous le renseignerez
+                    plus tard dans les paramètres de l'entreprise.
+                  </p>
                 </div>
               </div>
 
-              {/* CTA */}
-              <Button
-                type="submit"
-                disabled={!isCompanyReady || isStarting}
-                className="w-full h-11 bg-[#5A50FF]/90 hover:bg-[#5A50FF] text-white cursor-pointer border-0 [box-shadow:none] rounded-lg text-[14px] disabled:opacity-40"
-              >
-                {isStarting ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  `Démarrer mes ${SIGNUP_TRIAL_DAYS} jours gratuits`
-                )}
-              </Button>
+              {/* Récapitulatif de l'essai */}
+              <div className="md:[grid-area:card] md:self-center">
+                <div className="rounded-2xl border border-border/60 bg-white p-5 shadow-[0_8px_30px_rgba(17,12,46,0.06)] md:p-6">
+                  <div className="mb-5 flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Votre essai
+                      </p>
+                      <p className="mt-1 text-[16px] font-medium text-foreground">
+                        Plan {SIGNUP_PLAN.displayName}
+                      </p>
+                      <p className="text-[13px] text-muted-foreground">
+                        Facturation mensuelle
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[16px] font-medium text-foreground whitespace-nowrap">
+                        {monthlyLabel}
+                      </p>
+                      <p className="text-[12px] text-muted-foreground">
+                        après l'essai
+                      </p>
+                    </div>
+                  </div>
 
-              <p className="text-[12px] text-muted-foreground mt-4 text-center leading-5">
-                Votre carte est demandée sur la page sécurisée de Stripe, sans
-                aucun débit aujourd'hui. Résiliable à tout moment depuis vos
-                paramètres. Le premier prélèvement sera de{" "}
-                {formatAmount(SIGNUP_PLAN.monthlyPrice)} €, sauf si vous désirez
-                passer entre-temps à une offre supérieure (Premium ou
-                Entreprise).
-              </p>
-              <p className="mt-3 text-center text-[12px] leading-5 text-muted-foreground">
-                {PROFESSIONAL_USE_STATEMENT}
+                  {/* Déroulé de l'essai. Le rappel est l'e-mail envoyé sur
+                      `customer.subscription.trial_will_end`, que Stripe émet
+                      3 jours avant la fin de l'essai. */}
+                  <ol className="space-y-4 border-t border-border/50 pt-5">
+                    <TrialStep
+                      icon={Gift}
+                      highlight
+                      title="Aujourd'hui : 0 €"
+                      text={`Accès complet pendant ${SIGNUP_TRIAL_DAYS} jours, sans prélèvement.`}
+                    />
+                    <TrialStep
+                      icon={Bell}
+                      title="3 jours avant la fin"
+                      text="Un e-mail vous rappelle la date du premier prélèvement."
+                    />
+                    <TrialStep
+                      icon={CreditCard}
+                      title={`Le ${chargeDateLabel} : ${formatAmount(SIGNUP_PLAN.monthlyPrice)} €`}
+                      text="Premier prélèvement, uniquement si vous n'avez pas résilié."
+                      last
+                    />
+                  </ol>
+
+                  <div className="mt-5 flex items-center justify-between rounded-xl bg-[#5A50FF]/[0.06] px-4 py-3">
+                    <span className="text-[14px] font-medium text-foreground">
+                      À payer aujourd'hui
+                    </span>
+                    <span className="text-[20px] font-semibold text-[#5A50FF]">
+                      0 €
+                    </span>
+                  </div>
+
+                  <p className="mt-4 text-[12px] leading-5 text-muted-foreground">
+                    Le premier prélèvement sera de{" "}
+                    {formatAmount(SIGNUP_PLAN.monthlyPrice)} €, sauf si vous
+                    désirez passer entre-temps à une offre supérieure (Premium
+                    ou Entreprise).
+                  </p>
+                </div>
+              </div>
+
+              {/* CTA : fixé en bas de l'écran sur mobile, pour rester
+                  visible pendant la lecture du récapitulatif. */}
+              <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border/60 bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none md:[grid-area:cta]">
+                <Button
+                  type="submit"
+                  disabled={!isCompanyReady || isStarting}
+                  className="h-12 w-full cursor-pointer rounded-xl border-0 bg-[#5A50FF]/90 text-[15px] text-white [box-shadow:none] hover:bg-[#5A50FF] disabled:opacity-40"
+                >
+                  {isStarting ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    `Démarrer mes ${SIGNUP_TRIAL_DAYS} jours gratuits`
+                  )}
+                </Button>
+                <ul className="mt-2.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground md:justify-start">
+                  <li className="flex items-center gap-1">
+                    <Check className="size-3.5 text-[#5A50FF]" aria-hidden />0 €
+                    aujourd'hui
+                  </li>
+                  <li className="flex items-center gap-1">
+                    <Check className="size-3.5 text-[#5A50FF]" aria-hidden />
+                    Sans engagement
+                  </li>
+                  <li className="flex items-center gap-1">
+                    <Lock className="size-3.5 text-[#5A50FF]" aria-hidden />
+                    Paiement sécurisé Stripe
+                  </li>
+                </ul>
+              </div>
+
+              <p className="text-center text-[12px] leading-5 text-muted-foreground md:text-left md:[grid-area:legal]">
+                Votre carte est demandée sur la page sécurisée de Stripe pour
+                activer l'essai ; résiliation possible à tout moment depuis vos
+                paramètres. <span>{PROFESSIONAL_USE_STATEMENT}</span>
               </p>
             </form>
           )}
