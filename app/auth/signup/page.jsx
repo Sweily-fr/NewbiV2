@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { useState, useRef, useEffect, useCallback, Suspense } from "react";
+import { useState, useRef, useEffect, Suspense } from "react";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
 import { Label } from "@/src/components/ui/label";
-import { Card, CardContent } from "@/src/components/ui/card";
 import { signIn } from "../../../src/lib/auth-client";
 import RegisterForm from "./registerForm";
 import Link from "next/link";
@@ -14,27 +13,19 @@ import SEOHead from "@/src/components/seo/seo-head";
 import { JsonLd } from "@/src/components/seo/seo-metadata";
 import { useAuthSEO } from "@/src/hooks/use-seo";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Search,
-  Building2,
-  MapPin,
-  Loader2,
-  AlertCircle,
-  Gift,
-  X,
-  AlertTriangle,
-  Bell,
-  CreditCard,
-} from "lucide-react";
+import { Building2, Loader2, Gift, Bell, CreditCard } from "lucide-react";
 import { useSession, performLogout } from "@/src/lib/auth-client";
 import { getOnboardingStep, parseOnboardingData } from "@/src/lib/onboarding";
 import { PLANS_DISPLAY, formatAmount } from "@/src/lib/plans-display";
-import { SignupPlanPicker } from "@/src/components/pricing/signup-plan-picker";
 import { trackSignupConversion } from "@/src/utils/trackEvent";
 import { sendAttribution } from "@/src/lib/attribution";
-import { legalFormFromNatureJuridique } from "@/src/lib/company-registry";
 import { PROFESSIONAL_USE_STATEMENT } from "@/src/lib/professional-use-declaration";
 import { SIGNUP_TRIAL_DAYS, firstChargeDate } from "@/src/lib/signup-trial";
+
+// Offre de l'essai à l'inscription : Standard (clé technique « freelance »),
+// mensuel. Le choix de l'offre n'est plus demandé à l'inscription ; le client
+// peut changer d'offre ensuite depuis les paramètres.
+const SIGNUP_PLAN = PLANS_DISPLAY.find((p) => p.key === "freelance");
 
 // Compte créé il y a moins de 15 min : suffisant pour distinguer un retour
 // OAuth d'inscription d'un ancien utilisateur qui reprend son onboarding.
@@ -87,7 +78,6 @@ const AppleIcon = (props) => (
   </svg>
 );
 
-// Views: "signup" → "email" → "workspace"
 // Codes renvoyés par Better Auth dans `?error=` au retour OAuth.
 const OAUTH_ERROR_MESSAGES = {
   account_not_linked:
@@ -99,7 +89,7 @@ const OAUTH_ERROR_MESSAGES = {
     "Impossible de créer le compte. Réessayez ou utilisez l'inscription par e-mail.",
 };
 
-// Pastille de l'essai gratuit (étapes « plan » et « recap »).
+// Pastille de l'essai gratuit (écran d'activation de l'essai).
 function TrialBadge({ children }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5A50FF]/10 px-3 py-1 text-[12px] font-medium text-[#5A50FF] text-center">
@@ -182,8 +172,8 @@ function SignUpPageContent() {
     router.replace(query ? `/auth/signup?${query}` : "/auth/signup");
   }, [oauthError, searchParams, router]);
 
-  // View is derived from session state — no localStorage dependency
-  // "null" means "not yet determined" (session still loading)
+  // Vues : "signup" → "email" → "trial" (puis Stripe Checkout).
+  // "null" = pas encore déterminée (session en cours de chargement).
   const [view, setView] = useState(null);
   const [sessionHydrated, setSessionHydrated] = useState(false);
 
@@ -204,8 +194,9 @@ function SignUpPageContent() {
         router.replace("/dashboard");
         return;
       }
-      // Authenticated with incomplete onboarding → resume at the right step
-      setView(step);
+      // Inscription en cours : les anciennes étapes « workspace », « plan »
+      // et « recap » mènent toutes au même écran d'activation de l'essai.
+      setView("trial");
       // Inscription via Google (retour OAuth avec callbackURL /auth/signup) :
       // le formulaire email n'est pas passé, on envoie la conversion Google
       // Ads ici si le compte vient d'être créé. Dédoublonnée par id
@@ -219,132 +210,25 @@ function SignUpPageContent() {
     setSessionHydrated(true);
   }, [sessionPending, session, sessionHydrated, router]);
 
-  const [isAnnual, setIsAnnual] = useState(false);
-  const [loadingPlan, setLoadingPlan] = useState(null);
-  const [selectedPlan, setSelectedPlan] = useState(null);
-  const [companyData, setCompanyData] = useState(null);
-  const [inviteEmails, setInviteEmails] = useState([]);
-  const [inviteInput, setInviteInput] = useState("");
-  const [inviteRole, setInviteRole] = useState("member");
-  const inviteInputRef = useRef(null);
-
-  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  const addInviteEmail = (value) => {
-    const trimmed = value.trim().toLowerCase();
-    if (!trimmed || inviteEmails.includes(trimmed)) {
-      setInviteInput("");
-      return;
-    }
-    setInviteEmails((prev) => [...prev, trimmed]);
-    setInviteInput("");
-  };
-
-  const removeInviteEmail = (index) => {
-    setInviteEmails((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleInviteKeyDown = (e) => {
-    if (
-      e.key === "Enter" ||
-      e.key === "," ||
-      e.key === "Tab" ||
-      e.key === " "
-    ) {
-      e.preventDefault();
-      if (inviteInput.trim()) addInviteEmail(inviteInput);
-    } else if (
-      e.key === "Backspace" &&
-      !inviteInput &&
-      inviteEmails.length > 0
-    ) {
-      removeInviteEmail(inviteEmails.length - 1);
-    }
-  };
-
-  const handleInvitePaste = (e) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text");
-    const emails = pasted.split(/[,;\s\n]+/).filter(Boolean);
-    const newEmails = emails
-      .map((em) => em.trim().toLowerCase())
-      .filter((em) => em && !inviteEmails.includes(em));
-    if (newEmails.length > 0)
-      setInviteEmails((prev) => [...prev, ...newEmails]);
-    setInviteInput("");
-  };
-
   const [isAnimating, setIsAnimating] = useState(false);
-  const [isSavingStep, setIsSavingStep] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [companyName, setCompanyName] = useState("");
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [selectedCompany, setSelectedCompany] = useState(null);
-  const [isCheckingSiret, setIsCheckingSiret] = useState(false);
-  const [siretError, setSiretError] = useState(null);
-  // Inscription sans SIRET (entreprise en cours d'immatriculation, hors de
-  // France, ou absente du registre) : le nom est saisi librement et le SIRET
-  // sera demandé plus tard, avant le premier document.
-  const [withoutSiret, setWithoutSiret] = useState(false);
+  // Données d'entreprise d'une inscription commencée avant la refonte (SIRET
+  // déjà vérifié, adresse) : renvoyées telles quelles au paiement.
+  const [savedCompanyData, setSavedCompanyData] = useState(null);
+  const companyNameTouched = useRef(false);
 
-  // Entreprise choisie dans le registre, ou nom saisi en mode sans SIRET.
-  const isCompanyReady = Boolean(
-    selectedCompany || (withoutSiret && companyName.trim()),
-  );
+  const isCompanyReady = Boolean(companyName.trim());
 
-  // Inscription réservée aux entreprises françaises pour l'instant (la
-  // recherche ne couvre que le registre français) : plus de choix du pays.
-  const billingCountry = "FR";
-  const contentRef = useRef(null);
-
-  // Persist onboarding step + data to DB via API, then refetch session
-  const { refetch: refetchSession } = useSession();
-  const updateOnboardingStep = useCallback(
-    async (step, data, extra) => {
-      setIsSavingStep(true);
-      try {
-        const res = await fetch("/api/onboarding/step", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ step, data: data || undefined, ...extra }),
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          console.error("❌ [ONBOARDING] PATCH failed:", err);
-          // Le refus de vérification SIRET porte un message précis (SIRET
-          // introuvable, établissement radié, registre indisponible) : le
-          // masquer derrière un toast générique laisse l'utilisateur sans
-          // moyen de comprendre ce qu'il doit corriger.
-          toast.error(
-            err?.error || "Erreur lors de la sauvegarde, veuillez réessayer",
-          );
-          return false;
-        }
-        // Re-sync session so other tabs / next reload see the new step
-        await refetchSession();
-        return true;
-      } catch (error) {
-        console.error("❌ [ONBOARDING] Network error:", error);
-        toast.error("Erreur de connexion");
-        return false;
-      } finally {
-        setIsSavingStep(false);
-      }
-    },
-    [refetchSession],
-  );
-
-  // Hydrate form fields from saved onboardingData when session is ready
+  // Pré-remplit le nom de l'entreprise : celui d'une inscription déjà
+  // commencée, sinon les prénom et nom connus (Google, Apple au premier
+  // consentement), qui sont la raison sociale d'une entreprise individuelle.
   useEffect(() => {
-    if (!session?.user) return;
+    if (!session?.user || companyNameTouched.current) return;
     const saved = parseOnboardingData(session.user.onboardingData);
-    if (!saved) return;
-
-    // Restore company data (workspace step)
-    if (saved.companyName && !companyData) {
-      setCompanyData({
-        companyName: saved.companyName,
+    if (saved?.companyName) {
+      setCompanyName(saved.companyName);
+      setSavedCompanyData({
         siret: saved.siret || "",
         siren: saved.siren || "",
         legalForm: saved.legalForm || "",
@@ -353,103 +237,19 @@ function SignUpPageContent() {
         addressZipCode: saved.addressZipCode || "",
         addressCountry: saved.addressCountry || "France",
       });
-      setCompanyName(saved.companyName);
-    }
-
-    // Restore plan selection (plan step)
-    if (saved.selectedPlan && !selectedPlan) {
-      setSelectedPlan(saved.selectedPlan);
-    }
-    if (saved.isAnnual !== undefined) {
-      setIsAnnual(saved.isAnnual);
-    }
-    // Run once when session loads — not on every render
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.user?.onboardingData]);
-
-  // Company search debounce
-  useEffect(() => {
-    if (view !== "workspace" || selectedCompany || withoutSiret) return;
-    if (!companyName || companyName.length < 3) {
-      setSearchResults([]);
-      setHasSearched(false);
       return;
     }
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setIsSearching(true);
-      setHasSearched(true);
-      try {
-        const res = await fetch(
-          `/api/search-companies?q=${encodeURIComponent(companyName)}&limite=8`,
-          { signal: controller.signal },
-        );
-        const data = await res.json();
-        setSearchResults(data.results || []);
-      } catch (err) {
-        if (err.name !== "AbortError") setSearchResults([]);
-      } finally {
-        if (!controller.signal.aborted) setIsSearching(false);
-      }
-    }, 400);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [companyName, selectedCompany, withoutSiret, view]);
-
-  const handleSelectCompany = async (company) => {
-    setSiretError(null);
-    const siege = company.siege || {};
-    const siret = siege.siret || "";
-    if (!siret) {
-      setSiretError("Cette entreprise n'a pas de numéro SIRET valide.");
-      return;
-    }
-    setIsCheckingSiret(true);
-    try {
-      const res = await fetch(`/api/check-siret?siret=${siret}`);
-      const data = await res.json();
-      if (!data.available) {
-        setSiretError(
-          `${data.message} Demandez une invitation à l'administrateur.`,
-        );
-        setIsCheckingSiret(false);
-        return;
-      }
-    } catch {}
-    setIsCheckingSiret(false);
-    setSelectedCompany(company);
-    setCompanyName(company.nom_complet || company.nom_raison_sociale || "");
-    setSearchResults([]);
-    setHasSearched(false);
-  };
-
-  const handleCompanyInputChange = (e) => {
-    setCompanyName(e.target.value);
-    if (selectedCompany) {
-      setSelectedCompany(null);
-      setSiretError(null);
-    }
-  };
-
-  const continueWithoutSiret = () => {
-    // Sans nom d'entreprise tapé dans la recherche, on part des prénom et nom
-    // de la personne quand on les connaît (Google, Apple au premier
-    // consentement) : c'est la raison sociale d'une entreprise individuelle.
-    // Inscription par e-mail : nom inconnu, le champ reste vide.
-    if (!companyName.trim() && session?.user?.name?.trim()) {
+    if (session.user.name?.trim()) {
       setCompanyName(session.user.name.trim());
     }
-    setWithoutSiret(true);
-    setSelectedCompany(null);
-    setSearchResults([]);
-    setHasSearched(false);
-    setSiretError(null);
-  };
+  }, [session?.user]);
 
-  const backToCompanySearch = () => {
-    setWithoutSiret(false);
+  const handleCompanyNameChange = (e) => {
+    companyNameTouched.current = true;
+    setCompanyName(e.target.value);
+    // Nom modifié : l'entreprise vérifiée d'une ancienne inscription ne
+    // correspond plus forcément, on repart d'un espace sans SIRET.
+    setSavedCompanyData(null);
   };
 
   const switchView = (nextView) => {
@@ -463,87 +263,75 @@ function SignUpPageContent() {
   // Called by RegisterForm after successful signup
   // No PATCH needed — user.create hook already set onboardingStep: "workspace"
   const handleSignupSuccess = () => {
-    switchView("workspace");
+    switchView("trial");
   };
 
-  const handleWorkspaceSubmit = async (e) => {
-    e.preventDefault();
-    if (!isCompanyReady || isSavingStep) return;
-    const addressCountry = billingCountry === "FR" ? "France" : billingCountry;
-    let newCompanyData;
-    if (selectedCompany) {
-      const siege = selectedCompany.siege || {};
-      // L'API recherche-entreprises renvoie la chaîne littérale "[NON-DIFFUSIBLE]"
-      // (et non null) pour les champs masqués des entreprises non-diffusibles.
-      // On la neutralise : sinon addressZipCode = "[NON-DIFFUSIBLE]" (16 car.)
-      // dépasse la limite max(10) du schéma → 400 "Données invalides" et le toast
-      // générique "Erreur lors de la sauvegarde" à la création de l'espace.
-      const diffusible = (v) => (v && v !== "[NON-DIFFUSIBLE]" ? v : "");
-      newCompanyData = {
-        companyName,
-        siret: diffusible(siege.siret),
-        siren: diffusible(selectedCompany.siren),
-        // Valeur de la liste des paramètres : l'ancienne correspondance
-        // écrivait des libellés (« Entrepreneur individuel » faisait sauter la
-        // mention « EI » des documents, une SAS devenait « SASU »).
-        legalForm: legalFormFromNatureJuridique(
-          selectedCompany.nature_juridique,
-        ),
-        addressStreet: diffusible(siege.adresse),
-        addressCity: diffusible(siege.libelle_commune),
-        addressZipCode: diffusible(siege.code_postal),
-        addressCountry,
-      };
-    } else {
-      // Sans SIRET : seul le nom saisi est envoyé, le reste se complète
-      // ensuite dans les paramètres de l'entreprise.
-      newCompanyData = {
-        companyName: companyName.trim(),
-        siret: "",
-        siren: "",
-        addressCountry,
-      };
-    }
-    setCompanyData(newCompanyData);
-
-    // Entreprise → offre → récapitulatif → carte sur Stripe (essai de
-    // 7 jours). La route enregistre l'entreprise et la déclaration d'usage
-    // professionnel sur l'espace dès cette étape ; l'inscription n'est
-    // terminée qu'au retour du paiement (/onboarding/success).
-    const ok = await updateOnboardingStep(
-      "plan",
-      { ...newCompanyData, billingCountry },
-      // Cliquer sur « Continuer » sous la phrase de déclaration vaut
-      // acceptation (cf. professional-use-declaration.js).
-      { honorDeclarationAccepted: true },
-    );
-    if (ok) switchView("plan");
-  };
-
-  const handleSelectPlan = async (planKey) => {
-    if (isSavingStep) return;
-    setSelectedPlan(planKey);
-
-    const ok = await updateOnboardingStep("recap", {
-      selectedPlan: planKey,
-      isAnnual,
+  // Enregistre une étape d'inscription. Renvoie false (avec un toast) en
+  // cas d'échec.
+  const patchOnboardingStep = async (body) => {
+    const res = await fetch("/api/onboarding/step", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
     });
-    if (ok) switchView("recap");
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      console.error("❌ [ONBOARDING] PATCH failed:", err);
+      toast.error(
+        err?.error || "Erreur lors de la sauvegarde, veuillez réessayer",
+      );
+      return false;
+    }
+    return true;
   };
 
-  const handlePayment = async () => {
-    if (!selectedPlan) return;
-    setLoadingPlan(selectedPlan);
+  // Un seul écran après la création du compte : nom de l'entreprise, puis
+  // carte sur Stripe Checkout pour démarrer l'essai de 7 jours sur le plan
+  // Standard. Ni SIRET (demandé plus tard, avant le premier document, cf.
+  // company-info-guard) ni choix d'offre (changement possible ensuite
+  // depuis les paramètres).
+  const handleStartTrial = async (e) => {
+    e?.preventDefault();
+    if (!isCompanyReady || isStarting) return;
+    setIsStarting(true);
+
+    const companyData = {
+      siret: "",
+      siren: "",
+      addressCountry: "France",
+      ...savedCompanyData,
+      companyName: companyName.trim(),
+    };
+
     try {
+      // 1. Entreprise + déclaration d'usage professionnel sur l'espace créé
+      //    à l'inscription. Cliquer sur le bouton, sous la phrase de
+      //    déclaration, vaut acceptation (cf. professional-use-declaration.js).
+      const companySaved = await patchOnboardingStep({
+        step: "plan",
+        data: { ...companyData, billingCountry: "FR" },
+        honorDeclarationAccepted: true,
+      });
+      if (!companySaved) return setIsStarting(false);
+
+      // 2. Offre retenue : Standard, mensuel.
+      const planSaved = await patchOnboardingStep({
+        step: "recap",
+        data: { selectedPlan: SIGNUP_PLAN.key, isAnnual: false },
+      });
+      if (!planSaved) return setIsStarting(false);
+
+      // 3. Stripe Checkout, essai de SIGNUP_TRIAL_DAYS jours. L'inscription
+      //    n'est terminée qu'au retour du paiement (/onboarding/success).
       const response = await fetch("/api/create-org-subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           organizationData: {
-            name: companyData?.companyName || companyName,
+            name: companyData.companyName,
             type: "onboarding",
-            planName: selectedPlan,
-            isAnnual,
+            planName: SIGNUP_PLAN.key,
+            isAnnual: false,
             ...companyData,
             ...(isMobileSource && { source: "mobile" }),
           },
@@ -552,13 +340,13 @@ function SignUpPageContent() {
       const data = await response.json();
       if (data.url) {
         window.location.href = data.url;
-      } else {
-        toast.error(data.error || "Erreur lors de la création de l'abonnement");
-        setLoadingPlan(null);
+        return;
       }
+      toast.error(data.error || "Erreur lors de la création de l'abonnement");
+      setIsStarting(false);
     } catch {
       toast.error("Erreur de connexion");
-      setLoadingPlan(null);
+      setIsStarting(false);
     }
   };
 
@@ -581,9 +369,9 @@ function SignUpPageContent() {
     // n'a ni abonnement ni essai — l'essai n'est accordé qu'à la fin de
     // l'onboarding — donc le garde de app/dashboard/layout.jsx, qui ne
     // connaît que l'abonnement et ignore l'onboarding, le renvoyait aussitôt
-    // sur /auth/signup. Ce rebond faisait perdre l'étape « workspace » :
+    // sur /auth/signup. Ce rebond faisait perdre l'étape de configuration :
     // l'utilisateur retombait sur le formulaire d'inscription au lieu de
-    // continuer sa configuration.
+    // continuer.
     //
     // En revenant directement ici, l'effet d'hydratation lit onboardingStep
     // et ouvre la bonne étape. Ne pas remettre /dashboard : le détour est le
@@ -607,29 +395,12 @@ function SignUpPageContent() {
     );
   };
 
-  // Nom et prix pour le récapitulatif. L'étape de choix affiche les offres
-  // de /tarifs (pricing-offers.jsx), sans la colonne d'essai gratuit.
-  const plans = PLANS_DISPLAY.map((p) => ({
-    key: p.key,
-    name: p.displayName,
-    monthlyPrice: p.monthlyPrice,
-    annualPrice: p.annualMonthlyPrice,
-  }));
-
   // ─── Title per view ───
   const titles = {
     signup: "Créez votre compte",
     email: "Quelle est votre adresse email ?",
-    workspace: "Créez votre espace de travail",
-    plan: "Choisissez votre abonnement",
-    recap: `Commencez votre essai gratuit de ${SIGNUP_TRIAL_DAYS} jours`,
+    trial: `Essayez Newbi gratuitement pendant ${SIGNUP_TRIAL_DAYS} jours`,
   };
-
-  const steps = ["signup", "email", "workspace", "plan", "recap"];
-  const dotSteps = ["workspace", "plan", "recap"];
-  const currentStepIndex = steps.indexOf(view);
-  const currentDotIndex = dotSteps.indexOf(view);
-  const showDots = currentDotIndex >= 0;
 
   // Show nothing while session is loading — prevents flash of signup view
   if (view === null) {
@@ -643,19 +414,22 @@ function SignUpPageContent() {
     );
   }
 
+  const chargeDateLabel = firstChargeDate().toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long",
+  });
+  const monthlyLabel = `${formatAmount(SIGNUP_PLAN.monthlyPrice)} € TTC/mois`;
+
   return (
     <>
       <SEOHead {...seoData} />
       <JsonLd jsonLd={seoData.jsonLd} />
       <main
-        // Étape « plan » : les offres et le titre font ~610 px de haut ; avec
-        // 48 px en haut et en bas, l'étape tient sans défiler sur un écran de
-        // 720 px, sans coller au bord ni passer sous les points d'étape.
-        className={`relative flex min-h-[100dvh] flex-col items-center px-4 md:px-6 overflow-x-hidden ${view === "plan" ? "justify-start py-16 md:justify-center md:py-12" : "justify-center py-12"}`}
+        className="relative flex min-h-[100dvh] flex-col items-center justify-center px-4 py-16 md:px-6 md:py-12 overflow-x-hidden"
         style={{ backgroundColor: "rgb(251, 251, 252)" }}
       >
-        {/* Header: logout + email (workspace & plan views) */}
-        {(view === "workspace" || view === "plan" || view === "recap") && (
+        {/* Header: logout + email (écran d'activation de l'essai) */}
+        {view === "trial" && (
           <>
             <button
               type="button"
@@ -677,15 +451,14 @@ function SignUpPageContent() {
 
         {/* Animated content */}
         <div
-          ref={contentRef}
           className="flex flex-col items-center w-full transition-all duration-200 ease-in-out"
           style={{
             opacity: isAnimating ? 0 : 1,
             transform: isAnimating ? "scale(0.97)" : "scale(1)",
           }}
         >
-          {/* Logo — hidden on workspace/plan/recap views */}
-          {view !== "workspace" && view !== "plan" && view !== "recap" && (
+          {/* Logo — hidden on the trial view */}
+          {view !== "trial" && (
             <img
               src="/newbi-icon.png"
               alt="Newbi"
@@ -693,25 +466,24 @@ function SignUpPageContent() {
             />
           )}
 
+          {view === "trial" && (
+            <div className="mb-4 flex justify-center">
+              <TrialBadge>
+                {SIGNUP_TRIAL_DAYS} jours gratuits · 0 € aujourd'hui ·
+                résiliable à tout moment
+              </TrialBadge>
+            </div>
+          )}
+
           {/* Title */}
           <h1
-            className={`font-medium text-center ${view === "recap" ? "text-2xl md:text-3xl mb-3" : "text-lg md:text-xl mb-1"}`}
+            className={`font-medium text-center ${view === "trial" ? "text-2xl md:text-3xl mb-3 max-w-[460px]" : "text-lg md:text-xl mb-1"}`}
             style={{ color: "#2f2f31" }}
           >
             {titles[view]}
           </h1>
 
-          {/* Subtitle for workspace view */}
-          {view === "workspace" && (
-            <p className="text-[13px] text-muted-foreground mb-8 text-center max-w-[380px] mx-auto">
-              Les espaces de travail sont des environnements partagés où votre
-              équipe peut collaborer sur vos projets.
-            </p>
-          )}
-
-          {view !== "workspace" && view !== "recap" && view !== "plan" && (
-            <div className="mb-6" />
-          )}
+          {view !== "trial" && <div className="mb-6" />}
 
           {/* ─── View: Signup (Google + Apple + Email buttons) ───
               Apple est proposé ici parce que l'app iOS offre « Se connecter
@@ -753,417 +525,182 @@ function SignUpPageContent() {
             </div>
           )}
 
-          {/* ─── View: Workspace creation ─── */}
-          {view === "workspace" && (
-            <form
-              onSubmit={handleWorkspaceSubmit}
-              className="w-full max-w-[640px]"
-            >
-              <Card className="border-border bg-white shadow-sm">
-                <CardContent className="px-6 py-0 space-y-5">
-                  {/* Company search */}
-                  <div className="relative space-y-1.5">
-                    <Label className="text-[13px] text-muted-foreground">
-                      {withoutSiret
-                        ? "Nom de votre entreprise ou vos prénom et nom"
-                        : "Recherchez votre entreprise"}
-                    </Label>
-                    <div className="relative">
-                      {withoutSiret ? (
-                        <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                      ) : (
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                      )}
-                      <Input
-                        value={companyName}
-                        onChange={handleCompanyInputChange}
-                        placeholder={
-                          withoutSiret
-                            ? "Ex. : Studio Dupont ou Jean Dupont"
-                            : "Nom de l'entreprise, SIRET ou SIREN..."
-                        }
-                        maxLength={200}
-                        className="h-11 rounded-lg pl-10"
-                        autoFocus
-                      />
-                      {isSearching && (
-                        <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground animate-spin" />
-                      )}
-                    </div>
+          {/* ─── View: Activation de l'essai ───
+              Nom de l'entreprise + récapitulatif de l'essai sur le plan
+              Standard, puis carte sur Stripe. */}
+          {view === "trial" && (
+            <form onSubmit={handleStartTrial} className="w-full max-w-[440px]">
+              <p className="text-[14px] text-muted-foreground text-center mb-8 leading-relaxed">
+                Toutes les fonctionnalités du plan {SIGNUP_PLAN.displayName},
+                sans rien payer aujourd'hui.{" "}
+                <strong className="font-medium text-foreground">
+                  Résiliez avant le{" "}
+                  <span className="whitespace-nowrap">{chargeDateLabel}</span>{" "}
+                  et vous ne serez jamais prélevé.
+                </strong>
+              </p>
 
-                    {selectedCompany && (
-                      <p className="text-[13px] text-muted-foreground mt-2">
-                        {selectedCompany.nom_complet ||
-                          selectedCompany.nom_raison_sociale}
-                        <span className="text-muted-foreground/50"> · </span>
-                        <span className="text-muted-foreground/60">
-                          {selectedCompany.siren}
-                        </span>
-                        {selectedCompany.siege?.libelle_commune && (
-                          <>
-                            <span className="text-muted-foreground/50">
-                              {" "}
-                              ·{" "}
-                            </span>
-                            <span className="text-muted-foreground/60">
-                              {selectedCompany.siege.libelle_commune}
-                            </span>
-                          </>
-                        )}
-                      </p>
-                    )}
-
-                    {siretError && (
-                      <p className="text-xs mt-1" style={{ color: "#e1243a" }}>
-                        {siretError}
-                      </p>
-                    )}
-
-                    {withoutSiret ? (
-                      <p className="text-xs text-muted-foreground mt-2">
-                        Vous pourrez renseigner votre SIRET plus tard, dans les
-                        paramètres de l'entreprise.{" "}
-                        <button
-                          type="button"
-                          onClick={backToCompanySearch}
-                          className="text-[#5A50FF] hover:underline cursor-pointer"
-                        >
-                          Rechercher mon entreprise
-                        </button>
-                      </p>
-                    ) : (
-                      !selectedCompany &&
-                      !isCheckingSiret && (
-                        <p className="text-xs text-muted-foreground mt-2">
-                          Pas encore de numéro SIRET ?{" "}
-                          <button
-                            type="button"
-                            onClick={continueWithoutSiret}
-                            className="text-[#5A50FF] hover:underline cursor-pointer"
-                          >
-                            Continuer sans SIRET
-                          </button>
-                        </p>
-                      )
-                    )}
-
-                    {isCheckingSiret && (
-                      <div className="flex items-center gap-2 py-2 mt-1">
-                        <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">
-                          Vérification de l'entreprise...
-                        </span>
-                      </div>
-                    )}
-
-                    {hasSearched && !selectedCompany && !isCheckingSiret && (
-                      <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-border bg-white shadow-[0_4px_20px_rgba(0,0,0,0.08)] overflow-hidden">
-                        <div className="max-h-[240px] overflow-y-auto p-1">
-                          {searchResults.length > 0
-                            ? searchResults.map((company) => {
-                                const siege = company.siege || {};
-                                return (
-                                  <button
-                                    key={company.siren}
-                                    type="button"
-                                    onClick={() => handleSelectCompany(company)}
-                                    disabled={isCheckingSiret}
-                                    className="flex w-full flex-col items-start gap-1 rounded-lg p-2.5 text-left text-sm hover:bg-muted/50 cursor-pointer transition-colors"
-                                  >
-                                    <div className="flex items-center justify-between w-full">
-                                      <span className="font-medium text-[13px] truncate">
-                                        {company.nom_complet ||
-                                          company.nom_raison_sociale}
-                                      </span>
-                                      <span className="text-[11px] text-muted-foreground shrink-0 ml-2">
-                                        {company.siren}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                                      <MapPin className="size-3 shrink-0" />
-                                      <span className="truncate">
-                                        {siege.libelle_commune ||
-                                          "Adresse non disponible"}
-                                        {siege.code_postal &&
-                                          ` (${siege.code_postal})`}
-                                      </span>
-                                    </div>
-                                  </button>
-                                );
-                              })
-                            : !isSearching && (
-                                <div className="p-4 text-center text-[13px] text-muted-foreground">
-                                  Aucune entreprise trouvée
-                                </div>
-                              )}
-                        </div>
-                        {!isSearching && (
-                          <button
-                            type="button"
-                            onClick={continueWithoutSiret}
-                            className="flex w-full items-center justify-center gap-1 border-t border-border px-3 py-2.5 text-[12px] text-muted-foreground hover:bg-muted/50 cursor-pointer transition-colors"
-                          >
-                            Votre entreprise n'apparaît pas ?
-                            <span className="text-[#5A50FF]">
-                              Continuer sans SIRET
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Workspace URL */}
-                  <div className="space-y-1.5">
-                    <Label className="text-[13px] text-muted-foreground">
-                      Identifiant de l'espace
-                    </Label>
-                    <Input
-                      value={`app.newbi.io/${
-                        companyName
-                          ?.trim()
-                          .toLowerCase()
-                          .replace(/[^a-z0-9\s-]/g, "")
-                          .replace(/\s+/g, "-")
-                          .replace(/-+/g, "-") || "mon-espace"
-                      }`}
-                      readOnly
-                      className="h-11 rounded-lg text-muted-foreground"
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <div className="flex justify-center mt-6">
-                <Button
-                  type="submit"
-                  disabled={!isCompanyReady || isSavingStep}
-                  className="h-9 px-16 bg-[#5A50FF]/90 hover:bg-[#5A50FF] text-white cursor-pointer border-0 [box-shadow:none] rounded-lg disabled:opacity-40"
+              {/* Nom de l'entreprise (seule information demandée) */}
+              <div className="space-y-1.5 mb-8">
+                <Label
+                  htmlFor="signup-company-name"
+                  className="text-[13px] text-muted-foreground"
                 >
-                  {isSavingStep ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    "Continuer"
-                  )}
-                </Button>
+                  Nom de votre entreprise ou vos prénom et nom
+                </Label>
+                <div className="relative">
+                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                  <Input
+                    id="signup-company-name"
+                    value={companyName}
+                    onChange={handleCompanyNameChange}
+                    placeholder="Ex. : Studio Dupont ou Jean Dupont"
+                    maxLength={200}
+                    className="h-11 rounded-lg pl-10 bg-white"
+                    autoFocus
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Pas besoin de SIRET pour commencer : vous le renseignerez plus
+                  tard dans les paramètres de l'entreprise.
+                </p>
               </div>
-              <p className="mt-3 text-center text-[12px] leading-5 text-muted-foreground max-w-[380px] mx-auto">
+
+              {/* Déroulé de l'essai. Le rappel est l'e-mail envoyé sur
+                  `customer.subscription.trial_will_end`, que Stripe émet
+                  3 jours avant la fin de l'essai. */}
+              <ol className="mb-8 space-y-4">
+                <TrialStep
+                  icon={Gift}
+                  highlight
+                  title="Aujourd'hui : 0 €"
+                  text={`Accès complet au plan ${SIGNUP_PLAN.displayName} pendant ${SIGNUP_TRIAL_DAYS} jours, sans prélèvement.`}
+                />
+                <TrialStep
+                  icon={Bell}
+                  title="3 jours avant la fin"
+                  text="Un e-mail vous rappelle la date du premier prélèvement."
+                />
+                <TrialStep
+                  icon={CreditCard}
+                  title={`Le ${chargeDateLabel}`}
+                  text={`Premier prélèvement de ${monthlyLabel}, uniquement si vous n'avez pas résilié.`}
+                  last
+                />
+              </ol>
+
+              {/* Recap lines */}
+              <div className="space-y-3 mb-8 rounded-xl border border-border/60 bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] text-muted-foreground">
+                    Plan
+                  </span>
+                  <span className="text-[13px] text-foreground">
+                    {SIGNUP_PLAN.displayName} · facturation mensuelle
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] text-muted-foreground">
+                    À partir du {chargeDateLabel}
+                  </span>
+                  <span className="text-[13px] text-foreground">
+                    {monthlyLabel}
+                  </span>
+                </div>
+                <div className="border-t border-border/40" />
+                <div className="flex items-center justify-between">
+                  <span className="text-[15px] text-foreground font-medium">
+                    À payer aujourd'hui
+                  </span>
+                  <span className="text-[18px] font-semibold text-[#5A50FF]">
+                    0 €
+                  </span>
+                </div>
+              </div>
+
+              {/* CTA */}
+              <Button
+                type="submit"
+                disabled={!isCompanyReady || isStarting}
+                className="w-full h-11 bg-[#5A50FF]/90 hover:bg-[#5A50FF] text-white cursor-pointer border-0 [box-shadow:none] rounded-lg text-[14px] disabled:opacity-40"
+              >
+                {isStarting ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  `Démarrer mes ${SIGNUP_TRIAL_DAYS} jours gratuits`
+                )}
+              </Button>
+
+              <p className="text-[12px] text-muted-foreground mt-4 text-center leading-5">
+                Votre carte est demandée sur la page sécurisée de Stripe, sans
+                aucun débit aujourd'hui. Résiliable à tout moment depuis vos
+                paramètres. Vous pourrez aussi passer à une autre offre quand
+                vous le souhaitez.
+              </p>
+              <p className="mt-3 text-center text-[12px] leading-5 text-muted-foreground">
                 {PROFESSIONAL_USE_STATEMENT}
               </p>
             </form>
           )}
 
-          {/* ─── View: Plan selection ───
-              Offres, avantages et prix de /tarifs, sans la colonne d'essai
-              gratuit (annoncé juste au-dessus), en mise en page compacte. */}
-          {view === "plan" && (
-            <div className="w-full max-w-5xl">
-              {/* Essai gratuit : rappelé avant le choix de l'offre */}
-              <div className="mb-6 flex justify-center">
-                <TrialBadge>
-                  {SIGNUP_TRIAL_DAYS} jours gratuits · 0 € aujourd'hui · sans
-                  engagement
-                </TrialBadge>
-              </div>
-
-              <SignupPlanPicker
-                annuel={isAnnual}
-                onAnnuelChange={setIsAnnual}
-                onChoisir={handleSelectPlan}
-                enCours={isSavingStep ? selectedPlan : null}
-                desactive={loadingPlan !== null || isSavingStep}
-              />
+          {/* ─── Footer ─── */}
+          {view !== "trial" && (
+            <div
+              className={`text-center space-y-4 max-w-[320px] ${view === "email" ? "mt-4" : "mt-8"}`}
+            >
+              {view === "signup" && (
+                <>
+                  <p className="text-[13px] text-muted-foreground">
+                    En vous inscrivant, vous acceptez nos{" "}
+                    <Link
+                      href="/cgv"
+                      className="text-foreground hover:underline"
+                    >
+                      Conditions générales
+                    </Link>{" "}
+                    et notre{" "}
+                    <Link
+                      href="/politique-de-confidentialite"
+                      className="text-foreground hover:underline"
+                    >
+                      Politique de confidentialité
+                    </Link>{" "}
+                    (voir aussi les{" "}
+                    <Link
+                      href="/mentions-legales"
+                      className="text-foreground hover:underline"
+                    >
+                      mentions légales
+                    </Link>
+                    ).
+                  </p>
+                  <p className="text-[13px] text-muted-foreground">
+                    Vous avez déjà un compte ?{" "}
+                    <Link
+                      href={
+                        isMobileSource
+                          ? "/auth/login?source=mobile"
+                          : "/auth/login"
+                      }
+                      className="text-foreground font-medium hover:underline"
+                    >
+                      Se connecter
+                    </Link>
+                  </p>
+                </>
+              )}
+              {view === "email" && (
+                <button
+                  type="button"
+                  onClick={() => switchView("signup")}
+                  className="text-[13px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                  Retour à l'inscription
+                </button>
+              )}
             </div>
           )}
-
-          {/* ─── View: Recap ─── */}
-          {view === "recap" &&
-            (() => {
-              const plan = plans.find((p) => p.key === selectedPlan);
-              const chargeDateLabel = firstChargeDate().toLocaleDateString(
-                "fr-FR",
-                { day: "numeric", month: "long" },
-              );
-              const price = plan
-                ? isAnnual
-                  ? plan.annualPrice
-                  : plan.monthlyPrice
-                : 0;
-              const chargeLabel = isAnnual
-                ? `${formatAmount(price * 12)} €/an`
-                : `${formatAmount(price)} €/mois`;
-              return (
-                <div className="w-full max-w-[420px]">
-                  <div className="mb-4 flex justify-center">
-                    <TrialBadge>
-                      {SIGNUP_TRIAL_DAYS} jours offerts sur le plan {plan?.name}
-                    </TrialBadge>
-                  </div>
-
-                  {/* Subtitle */}
-                  <p className="text-[14px] text-muted-foreground text-center mb-8 leading-relaxed">
-                    Vous ne payez rien aujourd'hui. Toutes les fonctionnalités
-                    sont ouvertes pendant {SIGNUP_TRIAL_DAYS} jours, résiliable
-                    à tout moment.
-                  </p>
-
-                  {/* Déroulé de l'essai. Le rappel est l'e-mail envoyé sur
-                      `customer.subscription.trial_will_end`, que Stripe
-                      émet 3 jours avant la fin de l'essai. */}
-                  <ol className="mb-8 space-y-4">
-                    <TrialStep
-                      icon={Gift}
-                      highlight
-                      title="Aujourd'hui : 0 €"
-                      text={`Accès complet au plan ${plan?.name ?? ""}, sans prélèvement.`}
-                    />
-                    <TrialStep
-                      icon={Bell}
-                      title="3 jours avant la fin"
-                      text="Un e-mail vous rappelle la date du premier prélèvement."
-                    />
-                    <TrialStep
-                      icon={CreditCard}
-                      title={`Le ${chargeDateLabel}`}
-                      text={`Premier prélèvement de ${chargeLabel}, sauf si vous résiliez avant.`}
-                      last
-                    />
-                  </ol>
-
-                  {/* Recap lines */}
-                  <div className="space-y-3 mb-8 rounded-xl border border-border/60 bg-white p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[13px] text-muted-foreground">
-                        Plan
-                      </span>
-                      <span className="text-[13px] text-foreground">
-                        {plan?.name} ·{" "}
-                        {isAnnual
-                          ? "facturation annuelle"
-                          : "facturation mensuelle"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[13px] text-muted-foreground">
-                        À partir du {chargeDateLabel}
-                      </span>
-                      <span className="text-[13px] text-foreground">
-                        {chargeLabel}
-                      </span>
-                    </div>
-                    <div className="border-t border-border/40" />
-                    <div className="flex items-center justify-between">
-                      <span className="text-[15px] text-foreground font-medium">
-                        À payer aujourd'hui
-                      </span>
-                      <span className="text-[18px] font-semibold text-[#5A50FF]">
-                        0 €
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* CTA */}
-                  <Button
-                    onClick={handlePayment}
-                    disabled={loadingPlan !== null}
-                    className="w-full h-11 bg-[#5A50FF]/90 hover:bg-[#5A50FF] text-white cursor-pointer border-0 [box-shadow:none] rounded-lg text-[14px]"
-                  >
-                    {loadingPlan ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      `Commencer mon essai gratuit de ${SIGNUP_TRIAL_DAYS} jours`
-                    )}
-                  </Button>
-
-                  <p className="text-[12px] text-muted-foreground mt-4 text-center leading-5">
-                    Carte demandée sur la page sécurisée de Stripe pour activer
-                    l'essai. Résiliez avant le {chargeDateLabel} : aucun
-                    prélèvement.
-                  </p>
-                </div>
-              );
-            })()}
-
-          {/* ─── Footer ───
-              Vide à l'étape « plan » : masqué pour ne pas ajouter 32 px. */}
-          <div
-            className={`text-center space-y-4 max-w-[320px] ${view === "email" ? "mt-4" : "mt-8"} ${view === "plan" ? "hidden" : ""}`}
-          >
-            {view === "signup" && (
-              <>
-                <p className="text-[13px] text-muted-foreground">
-                  En vous inscrivant, vous acceptez nos{" "}
-                  <Link href="/cgv" className="text-foreground hover:underline">
-                    Conditions générales
-                  </Link>{" "}
-                  et notre{" "}
-                  <Link
-                    href="/politique-de-confidentialite"
-                    className="text-foreground hover:underline"
-                  >
-                    Politique de confidentialité
-                  </Link>{" "}
-                  (voir aussi les{" "}
-                  <Link
-                    href="/mentions-legales"
-                    className="text-foreground hover:underline"
-                  >
-                    mentions légales
-                  </Link>
-                  ).
-                </p>
-                <p className="text-[13px] text-muted-foreground">
-                  Vous avez déjà un compte ?{" "}
-                  <Link
-                    href={
-                      isMobileSource
-                        ? "/auth/login?source=mobile"
-                        : "/auth/login"
-                    }
-                    className="text-foreground font-medium hover:underline"
-                  >
-                    Se connecter
-                  </Link>
-                </p>
-              </>
-            )}
-            {view === "email" && (
-              <button
-                type="button"
-                onClick={() => switchView("signup")}
-                className="text-[13px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              >
-                Retour à l'inscription
-              </button>
-            )}
-          </div>
         </div>
-
-        {/* Step dots indicator — only shown from workspace step onwards */}
-        {showDots && (
-          <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-2">
-            {dotSteps.map((step, i) => (
-              <button
-                key={step}
-                type="button"
-                disabled={i >= currentDotIndex}
-                onClick={async () => {
-                  if (i < currentDotIndex && !isSavingStep) {
-                    const ok = await updateOnboardingStep(step);
-                    if (ok) switchView(step);
-                  }
-                }}
-                className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                  i === currentDotIndex
-                    ? "bg-foreground/70"
-                    : i < currentDotIndex
-                      ? "bg-foreground/30 cursor-pointer hover:bg-foreground/50"
-                      : "bg-foreground/15"
-                }`}
-              />
-            ))}
-          </div>
-        )}
       </main>
     </>
   );
