@@ -24,16 +24,10 @@ const pricingJsonLd = {
   // Newbi déjà utilisé pour les partages (847 × 572 px).
   image: `${SITE_URL}/images/op-newbi.png`,
   brand: { "@type": "Brand", name: "Newbi" },
+  // Pas d'offre « Essai gratuit » à 0 € ici : listée en premier, elle pouvait
+  // faire afficher « 0,00 € » dans l'extrait produit de Google. L'essai de
+  // 7 jours reste présenté dans le texte de la page.
   offers: [
-    {
-      "@type": "Offer",
-      name: "Essai gratuit",
-      price: "0",
-      priceCurrency: "EUR",
-      description:
-        "7 jours gratuits, sans engagement, aucun prélèvement pendant l'essai",
-      availability: "https://schema.org/InStock",
-    },
     ...PLANS_DISPLAY.flatMap((p) => [
       {
         "@type": "Offer",
