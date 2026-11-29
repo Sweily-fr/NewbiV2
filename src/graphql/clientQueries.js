@@ -470,7 +470,8 @@ export const useSearchCompaniesByName = () => {
 
   const search = useCallback(
     async (name) => {
-      if (!name || name.length < 2) return [];
+      // Le serveur exige au moins 3 caractères : inutile d'appeler en dessous
+      if (!name || name.trim().length < 3) return [];
 
       try {
         const result = await searchCompanies({ variables: { name } });
@@ -486,7 +487,15 @@ export const useSearchCompaniesByName = () => {
   return { search, loading, error };
 };
 
-// Hook pour rechercher une entreprise par SIRET
+// Normalise un SIRET/SIREN saisi (« 123 456 789 00012 » → « 12345678900012 »)
+export const normalizeCompanyIdentifier = (value) =>
+  typeof value === "string" ? value.replace(/[\s.\-_\u00a0\u202f]/g, "") : "";
+
+// SIRET (14 chiffres) ou SIREN (9 chiffres) après normalisation
+export const isValidCompanyIdentifier = (value) =>
+  /^(\d{9}|\d{14})$/.test(normalizeCompanyIdentifier(value));
+
+// Hook pour rechercher une entreprise par SIRET (ou SIREN)
 export const useSearchCompanyBySiret = () => {
   const [searchCompany, { loading, error }] = useLazyQuery(
     SEARCH_COMPANY_BY_SIRET,
@@ -496,8 +505,11 @@ export const useSearchCompanyBySiret = () => {
   );
 
   const search = useCallback(
-    async (siret) => {
-      if (!siret) return null;
+    async (rawSiret) => {
+      // Validation côté client : une saisie partielle ou invalide ne doit pas
+      // déclencher d'appel serveur (et donc pas d'erreur plateforme).
+      const siret = normalizeCompanyIdentifier(rawSiret);
+      if (!isValidCompanyIdentifier(siret)) return null;
 
       try {
         const result = await searchCompany({ variables: { siret } });
