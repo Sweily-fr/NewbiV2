@@ -91,7 +91,9 @@ describe("Inscription avec essai gratuit", () => {
     expect(screen.getAllByText(/18\s€ TTC\/mois/).length).toBeGreaterThan(0);
     // Premier prélèvement : 18 €, sauf passage à une offre supérieure.
     expect(
-      screen.getByText(/sauf si vous passez à une offre supérieure d'ici là/),
+      screen.getByText(
+        /sauf si vous désirez passer à une offre supérieure d'ici là/,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Le premier prélèvement sera de\s18\s€/),

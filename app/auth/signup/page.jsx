@@ -584,7 +584,7 @@ function SignUpPageContent() {
                 <TrialStep
                   icon={CreditCard}
                   title={`Le ${chargeDateLabel}`}
-                  text={`Premier prélèvement de ${monthlyLabel} (plan ${SIGNUP_PLAN.displayName}), sauf si vous passez à une offre supérieure d'ici là. Rien n'est prélevé si vous résiliez avant.`}
+                  text={`Premier prélèvement de ${monthlyLabel} (plan ${SIGNUP_PLAN.displayName}), sauf si vous désirez passer à une offre supérieure d'ici là. Rien n'est prélevé si vous résiliez avant.`}
                   last
                 />
               </ol>
@@ -635,8 +635,9 @@ function SignUpPageContent() {
                 Votre carte est demandée sur la page sécurisée de Stripe, sans
                 aucun débit aujourd'hui. Résiliable à tout moment depuis vos
                 paramètres. Le premier prélèvement sera de{" "}
-                {formatAmount(SIGNUP_PLAN.monthlyPrice)} €, sauf si vous passez
-                entre-temps à une offre supérieure (Premium ou Entreprise).
+                {formatAmount(SIGNUP_PLAN.monthlyPrice)} €, sauf si vous désirez
+                passer entre-temps à une offre supérieure (Premium ou
+                Entreprise).
               </p>
               <p className="mt-3 text-center text-[12px] leading-5 text-muted-foreground">
                 {PROFESSIONAL_USE_STATEMENT}
