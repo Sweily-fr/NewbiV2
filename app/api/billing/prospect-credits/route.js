@@ -153,6 +153,7 @@ async function postHandler(request) {
   const checkout = await stripe.checkout.sessions.create({
     customer: customerId,
     mode: "payment",
+    locale: "fr",
     payment_method_types: ["card"],
     line_items: [
       { price: process.env.STRIPE_PROSPECT_CREDIT_PRICE_ID, quantity: credits },

@@ -66,6 +66,7 @@ async function handler(request) {
   try {
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: customerId,
+      locale: "fr",
       return_url: `${process.env.NEXT_PUBLIC_APP_URL || request.headers.get("origin")}/dashboard`,
     });
 
