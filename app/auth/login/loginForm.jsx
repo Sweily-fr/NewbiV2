@@ -19,6 +19,7 @@ import { capture, identify } from "@/src/lib/analytics";
 import { startupPagePath } from "@/src/lib/startup-page";
 import { safeInternalPath } from "@/src/lib/safe-redirect";
 import { invitationPagePath } from "@/src/lib/invitation-link";
+import { hasUnfinishedSignup } from "@/src/lib/onboarding";
 
 // Compte gestionnaire (cabinet) : il arrive sur son espace, la liste de ses
 // clients, plutôt que sur le tableau de bord d'une entreprise
@@ -201,6 +202,17 @@ const LoginForm = () => {
   const isMobileSource = searchParams.get("source") === "mobile";
   const [show2FA, setShow2FA] = React.useState(false);
   const [twoFactorData, setTwoFactorData] = React.useState(null);
+  // Connexion réussie, page suivante en cours de chargement : le bouton reste
+  // en chargement. Sans ça, il redevenait cliquable pendant le chargement
+  // (parfois plusieurs secondes) et la connexion semblait ne rien faire.
+  const [isRedirecting, setIsRedirecting] = React.useState(false);
+  const go = React.useCallback(
+    (path) => {
+      setIsRedirecting(true);
+      router.push(path);
+    },
+    [router],
+  );
   const [showEmailVerification, setShowEmailVerification] =
     React.useState(false);
   const [userEmailForVerification, setUserEmailForVerification] =
@@ -306,7 +318,7 @@ const LoginForm = () => {
         if (invitationId) {
           localStorage.removeItem("pendingInvitation");
           if (/^[0-9a-f]{24}$/i.test(invitationId)) {
-            router.push(invitationPagePath(invitationId, invitationEmail));
+            go(invitationPagePath(invitationId, invitationEmail));
             return;
           }
         }
@@ -338,25 +350,45 @@ const LoginForm = () => {
             }
           } else {
             // Compte incomplet : finir le signup sur web avant de revenir mobile
-            router.push("/auth/signup?source=mobile");
+            go("/auth/signup?source=mobile");
+            return;
+          }
+        }
+
+        // Inscription commencée mais pas terminée (aucun espace, essai pas
+        // encore démarré) : retour direct à l'écran d'essai, sans le
+        // détour par le tableau de bord qui renvoyait de toute façon vers
+        // l'inscription.
+        if (hasUnfinishedSignup(session?.user)) {
+          const { data: organizations } = await authClient.organization
+            .list()
+            .catch(() => ({ data: null }));
+          // Un cabinet (compte gestionnaire) n'a pas d'espace à lui : il
+          // garde son propre parcours, plus bas.
+          if (
+            Array.isArray(organizations) &&
+            organizations.length === 0 &&
+            !(await isAccountManager())
+          ) {
+            go("/auth/signup");
             return;
           }
         }
 
         if (callbackUrl) {
-          router.push(callbackUrl);
+          go(callbackUrl);
         } else {
           const isInvitedUser = session?.user?.isInvitedUser;
           const userRedirectPage = session?.user?.redirect_after_login;
 
           if (isInvitedUser) {
             // hasSeenOnboarding + onboardingStep set server-side in /api/invitations/[id] (Sprint 2)
-            router.push("/dashboard?welcome=invited");
+            go("/dashboard?welcome=invited");
             return;
           }
 
           if (await isAccountManager()) {
-            router.push("/dashboard/gestionnaire");
+            go("/dashboard/gestionnaire");
             return;
           }
 
@@ -364,7 +396,7 @@ const LoginForm = () => {
           // dashboard/layout.jsx redirigera vers /auth/signup si pas d'abonnement
           const redirectPath = startupPagePath(userRedirectPage);
 
-          router.push(redirectPath);
+          go(redirectPath);
         }
       },
       onError: async (error) => {
@@ -582,7 +614,7 @@ const LoginForm = () => {
         type="submit"
         variant="outline"
         className="mt-2 w-full h-11 font-medium cursor-pointer bg-white rounded-lg"
-        isLoading={isSubmitting}
+        isLoading={isSubmitting || isRedirecting}
       >
         Se connecter
       </SubmitButton>

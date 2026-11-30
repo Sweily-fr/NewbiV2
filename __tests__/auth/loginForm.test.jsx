@@ -346,4 +346,58 @@ describe("LoginForm", () => {
       expect(mockPush).not.toHaveBeenCalledWith("/dashboard");
     });
   });
+
+  describe("inscription commencée mais pas terminée", () => {
+    async function seConnecter() {
+      mockSignInEmail.mockImplementation(async (_data, callbacks) => {
+        await callbacks.onSuccess({ data: {} });
+      });
+      const user = userEvent.setup();
+      render(<LoginForm />);
+      await user.type(
+        screen.getByPlaceholderText(/Saisissez votre email/i),
+        "user@example.com",
+      );
+      await user.type(
+        screen.getByPlaceholderText(/Saisissez votre mot de passe/i),
+        "MyPassword123!",
+      );
+      await user.click(screen.getByRole("button", { name: /Se connecter/i }));
+    }
+
+    it("retourne directement à l'écran d'essai, sans passer par le tableau de bord", async () => {
+      mockGetSession.mockResolvedValue({
+        data: {
+          user: { id: "u1", email: "u@x.fr", onboardingStep: "workspace" },
+          session: {},
+        },
+      });
+      // /api/gestionnaire/me : pas un cabinet
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ isManager: false }),
+      });
+      await seConnecter();
+      await waitFor(() =>
+        expect(mockPush).toHaveBeenCalledWith("/auth/signup"),
+      );
+      expect(mockPush).not.toHaveBeenCalledWith("/dashboard");
+    });
+
+    it("inscription terminée : tableau de bord, comme avant", async () => {
+      mockGetSession.mockResolvedValue({
+        data: {
+          user: { id: "u1", email: "u@x.fr", onboardingStep: "completed" },
+          session: { activeOrganizationId: "o1" },
+        },
+      });
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ isManager: false }),
+      });
+      await seConnecter();
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard"));
+      expect(mockPush).not.toHaveBeenCalledWith("/auth/signup");
+    });
+  });
 });
