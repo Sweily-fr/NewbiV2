@@ -47,6 +47,7 @@ import {
   AlertDialogTitle,
 } from "@/src/components/ui/alert-dialog";
 import { Dialog, DialogContent } from "@/src/components/ui/dialog";
+import { ImageLightbox } from "@/src/components/ui/image-lightbox";
 import {
   Tooltip,
   TooltipTrigger,
@@ -1137,29 +1138,30 @@ const TaskCard = memo(
         </div>
 
         {/* Dialog de prévisualisation d'image */}
-        <Dialog open={showImagePreview} onOpenChange={setShowImagePreview}>
-          <DialogContent
-            className="max-w-[90vw] max-h-[90vh] p-2 sm:p-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {cover.attachment &&
-              (cover.isVideo ? (
-                <video
-                  src={cover.attachment.url}
-                  className="w-full h-full max-h-[85vh] rounded-md"
-                  controls
-                  autoPlay
-                  playsInline
-                />
-              ) : (
-                <img
-                  src={cover.attachment.url}
-                  alt={cover.attachment.fileName || "Image de la tâche"}
-                  className="w-full h-full max-h-[85vh] object-contain rounded-md"
-                />
-              ))}
-          </DialogContent>
-        </Dialog>
+        {cover.attachment && !cover.isVideo && (
+          <ImageLightbox
+            open={showImagePreview}
+            onOpenChange={setShowImagePreview}
+            src={cover.attachment.url}
+            alt={cover.attachment.fileName || "Image de la tâche"}
+          />
+        )}
+        {cover.attachment && cover.isVideo && (
+          <Dialog open={showImagePreview} onOpenChange={setShowImagePreview}>
+            <DialogContent
+              className="w-auto max-w-[95vw] sm:max-w-[90vw] max-h-[90vh] p-2 sm:p-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <video
+                src={cover.attachment.url}
+                className="w-full h-full max-h-[85vh] rounded-md"
+                controls
+                autoPlay
+                playsInline
+              />
+            </DialogContent>
+          </Dialog>
+        )}
 
         {/* Dialog de confirmation */}
         <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

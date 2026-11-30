@@ -19,6 +19,7 @@ import {
 } from "@/src/contexts/dashboard-layout-context";
 import { CompanyInfoGateProvider } from "@/src/components/company-info-gate";
 import { OrgActivationHandler } from "@/src/components/org-activation-handler";
+import { TrialConversionFallback } from "@/src/components/trial-conversion-fallback";
 import { StripeConnectUrlHandler } from "@/src/components/stripe-connect-url-handler";
 import { ReconciliationToastProvider } from "@/src/components/reconciliation/ReconciliationToast";
 import { PurchaseInvoiceReconciliationToastProvider } from "@/src/components/reconciliation/PurchaseInvoiceReconciliationToast";
@@ -403,6 +404,10 @@ function DashboardContent({ children }) {
         <Suspense fallback={null}>
           <OrgActivationHandler />
         </Suspense>
+
+        {/* Conversion Google Ads « Essai démarré » si la page de succès
+            Stripe n'a pas été vue */}
+        <TrialConversionFallback />
 
         {/* Gestionnaire d'URL pour Stripe Connect */}
         <Suspense fallback={null}>

@@ -872,7 +872,7 @@ export function NotificationsSection({ onClose }) {
             <TableEmptyState
               icon={Activity}
               title="Aucune activité"
-              description="Les assignations et mentions apparaîtront ici."
+              description="Les assignations, mentions et factures reçues apparaîtront ici."
               size="compact"
             />
           ) : (

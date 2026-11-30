@@ -198,12 +198,14 @@ function PurchaseInvoicesContent() {
   }, [searchParams]);
 
   // Deep link "Voir la facture d'achat" (?id=<invoiceId> depuis le drawer
-  // transaction) : ouvrir le drawer de détail quand les factures sont chargées.
+  // transaction, ?invoice=<invoiceId> depuis une notification de facture
+  // reçue) : ouvrir le drawer de détail quand les factures sont chargées.
   // Le ref garantit une seule ouverture par valeur d'id (pas de réouverture
   // après fermeture quand la liste est refetchée).
   const processedInitialInvoiceIdRef = useRef(null);
   useEffect(() => {
-    const initialInvoiceId = searchParams.get("id");
+    const initialInvoiceId =
+      searchParams.get("id") || searchParams.get("invoice");
     if (
       !initialInvoiceId ||
       processedInitialInvoiceIdRef.current === initialInvoiceId ||

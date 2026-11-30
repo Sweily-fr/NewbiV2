@@ -13,6 +13,7 @@ import {
 import { Button } from "@/src/components/ui/button";
 import { cn } from "@/src/lib/utils";
 import { PreviewImage } from "@/src/components/ui/preview-image";
+import { ImageLightbox } from "@/src/components/ui/image-lightbox";
 import {
   Dialog,
   DialogContent,
@@ -83,8 +84,12 @@ function ImagePreview({ file, onDelete, isDeleting }) {
 
   return (
     <div className="relative group">
-      <Dialog open={isZoomed} onOpenChange={setIsZoomed}>
-        <DialogTrigger asChild>
+      <ImageLightbox
+        open={isZoomed}
+        onOpenChange={setIsZoomed}
+        src={file.url || file._localUrl}
+        alt={file.fileName || file.name}
+        trigger={
           <div className="relative cursor-pointer overflow-hidden rounded-lg border border-border hover:border-primary/50 transition-colors">
             <PreviewImage
               src={file.url || file._localUrl}
@@ -96,20 +101,8 @@ function ImagePreview({ file, onDelete, isDeleting }) {
               <ZoomIn className="h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           </div>
-        </DialogTrigger>
-        <DialogContent className="max-w-4xl p-0 overflow-hidden">
-          <VisuallyHidden>
-            <DialogTitle>Aperçu de l&apos;image</DialogTitle>
-          </VisuallyHidden>
-          <PreviewImage
-            src={file.url || file._localUrl}
-            alt={file.fileName || file.name}
-            className="w-full h-auto max-h-[80vh] object-contain"
-            containerClassName="w-full flex items-center justify-center"
-            loaderSize="h-8 w-8"
-          />
-        </DialogContent>
-      </Dialog>
+        }
+      />
 
       {onDelete && (
         <button
@@ -158,14 +151,14 @@ function VideoPreview({ file, onDelete, isDeleting }) {
             </div>
           </div>
         </DialogTrigger>
-        <DialogContent className="max-w-4xl p-0 overflow-hidden bg-black">
+        <DialogContent className="w-auto max-w-[95vw] sm:max-w-[90vw] p-0 overflow-hidden bg-black">
           <VisuallyHidden>
             <DialogTitle>Lecture de la vidéo</DialogTitle>
           </VisuallyHidden>
           {isOpen && (
             <video
               src={src}
-              className="w-full h-auto max-h-[80vh]"
+              className="w-full h-auto max-h-[85vh]"
               controls
               autoPlay
               playsInline
