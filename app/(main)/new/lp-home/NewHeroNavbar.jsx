@@ -52,6 +52,7 @@ import {
 import React from "react";
 import { cn } from "@/src/lib/utils";
 import { useSession } from "@/src/lib/auth-client";
+import { hasUnfinishedSignup } from "@/src/lib/onboarding";
 import { SIGNUP_HREF, CTA_LABEL } from "@/app/lp/_components/lp-config";
 
 // Landing pages Ads sur lesquelles la navbar adapte ses CTA (libellé +
@@ -273,6 +274,10 @@ const menuItems = [
 export function NewHeroNavbar({ hasBanner = false, solidBackground = false }) {
   const { data: session } = useSession();
   const isLoggedIn = !!session?.user;
+  // Inscription commencée mais pas terminée : on la propose de finir au lieu
+  // d'envoyer vers l'app ou le tableau de bord.
+  const signupUnfinished = isLoggedIn && hasUnfinishedSignup(session.user);
+  const loggedInHref = signupUnfinished ? "/auth/signup" : null;
   const pathname = usePathname();
   const isAdsLp = ADS_LP_PATHS.includes(pathname);
   // CTA d'inscription : toujours en violet Newbi. Sur une LP Ads, il reprend le
@@ -437,10 +442,18 @@ export function NewHeroNavbar({ hasBanner = false, solidBackground = false }) {
                   )}
                 >
                   <Link
-                    href={isLoggedIn ? "/mobile-non-disponible" : "/auth/login"}
+                    href={
+                      isLoggedIn
+                        ? (loggedInHref ?? "/mobile-non-disponible")
+                        : "/auth/login"
+                    }
                   >
                     <span>
-                      {isLoggedIn ? "Continuer sur l'app" : "Connexion"}
+                      {isLoggedIn
+                        ? signupUnfinished
+                          ? "Terminer l'inscription"
+                          : "Continuer sur l'app"
+                        : "Connexion"}
                     </span>
                   </Link>
                 </Button>
@@ -723,8 +736,12 @@ export function NewHeroNavbar({ hasBanner = false, solidBackground = false }) {
             <div className="hidden lg:flex lg:items-center lg:gap-2">
               {isLoggedIn ? (
                 <Button asChild size="md">
-                  <Link href="/dashboard">
-                    <span>Tableau de bord</span>
+                  <Link href={loggedInHref ?? "/dashboard"}>
+                    <span>
+                      {signupUnfinished
+                        ? "Terminer mon inscription"
+                        : "Tableau de bord"}
+                    </span>
                   </Link>
                 </Button>
               ) : (
