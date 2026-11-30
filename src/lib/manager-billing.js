@@ -606,6 +606,7 @@ export async function createCabinetSubscription({
   const checkout = await stripe.checkout.sessions.create({
     customer: customerId,
     mode: "subscription",
+    locale: "fr",
     payment_method_types: ["card"],
     payment_method_collection: "always",
     line_items: [

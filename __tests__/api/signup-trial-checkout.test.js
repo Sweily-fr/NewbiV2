@@ -133,6 +133,8 @@ describe("POST /api/create-org-subscription : inscription avec carte", () => {
     const [params] = m.checkoutCreate.mock.calls[0];
     expect(params.subscription_data.trial_period_days).toBe(7);
     expect(params.payment_method_collection).toBe("always");
+    // Page Stripe en français, même avec un navigateur en anglais
+    expect(params.locale).toBe("fr");
     expect(params.subscription_data.metadata.isOnboarding).toBe("true");
     expect(params.custom_text.submit.message).toMatch(
       /^7 jours d'essai gratuit : aucun prélèvement avant le /,

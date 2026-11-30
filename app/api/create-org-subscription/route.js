@@ -436,6 +436,9 @@ async function handler(request) {
     const checkoutSession = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
+      // Page de paiement toujours en français, quelle que soit la langue
+      // du navigateur (sinon Stripe suit le navigateur : « 7 days free »…).
+      locale: "fr",
       payment_method_types: ["card"],
       payment_method_collection: "always",
       line_items: [
