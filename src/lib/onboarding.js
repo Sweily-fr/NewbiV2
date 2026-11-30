@@ -32,6 +32,20 @@ export function getOnboardingStep(user) {
 }
 
 /**
+ * Inscription commencée mais pas terminée (nom de l'entreprise ou paiement
+ * de l'essai manquant) : l'utilisateur doit revenir sur /auth/signup, pas
+ * sur l'app. Volontairement strict : seul un `onboardingStep` explicitement
+ * posé (toutes les inscriptions récentes) compte, pour ne jamais renvoyer
+ * un compte historique sans ce champ vers l'inscription.
+ * @param {Object|null|undefined} user
+ * @returns {boolean}
+ */
+export function hasUnfinishedSignup(user) {
+  const step = user?.onboardingStep;
+  return VALID_STEPS.includes(step) && step !== "completed";
+}
+
+/**
  * Parse onboardingData JSON string safely.
  * @param {string|null|undefined} raw - JSON string from user.onboardingData
  * @returns {Object|null} Parsed data or null if empty/corrupt
