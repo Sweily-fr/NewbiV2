@@ -717,8 +717,7 @@ export default function DocumentsPartagesPage() {
     useRenameSharedDocument();
   const { rename: renameFolder, loading: renameFolderLoading } =
     useRenameSharedFolder();
-  const { update: updateDocument, loading: updateDocLoading } =
-    useUpdateSharedDocument();
+  const { update: updateDocument } = useUpdateSharedDocument();
   const { moveFolder, loading: moveFolderLoading } = useMoveSharedFolder();
   const {
     downloadFile,
