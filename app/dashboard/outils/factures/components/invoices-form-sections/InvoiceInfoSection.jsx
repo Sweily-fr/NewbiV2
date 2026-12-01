@@ -69,6 +69,8 @@ import {
 import { useRequiredWorkspace } from "@/src/hooks/useWorkspace";
 import { useMyPermissions } from "@/src/hooks/useMyPermissions";
 import { getNumberFormat } from "@/src/lib/intl-cache";
+import { useSession, updateUser } from "@/src/lib/auth-client";
+import { Checkbox } from "@/src/components/ui/checkbox";
 
 // Fonction utilitaire pour formater les montants
 const formatCurrency = (amount) => {
@@ -181,6 +183,36 @@ export default function InvoiceInfoSection({
       fetchPolicy: "cache-and-network",
     },
   );
+
+  // Préférence utilisateur (sauvegardée en base) : afficher les projets soldés
+  const { data: session } = useSession();
+  const [showFullyInvoiced, setShowFullyInvoiced] = React.useState(true);
+  React.useEffect(() => {
+    const pref = session?.user?.showFullyInvoicedSituations;
+    if (typeof pref === "boolean") setShowFullyInvoiced(pref);
+  }, [session?.user?.showFullyInvoicedSituations]);
+  const handleShowFullyInvoicedChange = (checked) => {
+    const value = checked === true;
+    setShowFullyInvoiced(value);
+    updateUser({ showFullyInvoicedSituations: value }).catch((error) => {
+      console.error("Erreur sauvegarde préférence projets soldés:", error);
+      setShowFullyInvoiced(!value);
+    });
+  };
+
+  // Un projet est "soldé" quand le montant facturé atteint le montant du
+  // contrat (tolérance d'un centime pour les arrondis).
+  const isFullyInvoiced = (ref) =>
+    !!ref.contractTotal && ref.contractTotal - (ref.totalTTC || 0) < 0.01;
+  const allSituationRefs = situationRefsData?.situationReferences || [];
+  const availableSituationRefs = allSituationRefs.filter(
+    (ref) => !isFullyInvoiced(ref),
+  );
+  const completedSituationRefs = showFullyInvoiced
+    ? allSituationRefs.filter(isFullyInvoiced)
+    : [];
+  const visibleSituationRefsCount =
+    availableSituationRefs.length + completedSituationRefs.length;
 
   // State pour stocker le numéro de situation
   const [situationNumber, setSituationNumber] = React.useState(1);
@@ -1128,8 +1160,7 @@ export default function InvoiceInfoSection({
                         onClick={() => setReferenceFilter("situations")}
                       >
                         <ClipboardList className="h-4 w-4 mr-1.5" />
-                        Projets (
-                        {situationRefsData?.situationReferences?.length || 0})
+                        Projets ({visibleSituationRefsCount})
                       </Button>
                       <Button
                         type="button"
@@ -1144,6 +1175,13 @@ export default function InvoiceInfoSection({
                         Devis ({quotesData?.quotes?.quotes?.length || 0})
                       </Button>
                     </div>
+                    <label className="flex items-center gap-2 px-1 pt-2 text-xs text-muted-foreground cursor-pointer select-none">
+                      <Checkbox
+                        checked={showFullyInvoiced}
+                        onCheckedChange={handleShowFullyInvoicedChange}
+                      />
+                      Afficher les projets déjà facturés à 100 %
+                    </label>
                   </div>
                   <Command shouldFilter={false}>
                     <CommandInput
@@ -1203,19 +1241,13 @@ export default function InvoiceInfoSection({
                         referenceFilter === "situations") &&
                         situationRefsData?.situationReferences?.length > 0 &&
                         (() => {
-                          // Un projet est "soldé" quand le montant facturé atteint
-                          // le montant du contrat (tolérance d'un centime pour les arrondis).
-                          const isFullyInvoiced = (ref) =>
-                            !!ref.contractTotal &&
-                            ref.contractTotal - (ref.totalTTC || 0) < 0.01;
-                          const availableRefs =
-                            situationRefsData.situationReferences.filter(
-                              (ref) => !isFullyInvoiced(ref),
-                            );
-                          const completedRefs =
-                            situationRefsData.situationReferences.filter(
-                              isFullyInvoiced,
-                            );
+                          const availableRefs = availableSituationRefs;
+                          const completedRefs = completedSituationRefs;
+                          if (
+                            availableRefs.length === 0 &&
+                            completedRefs.length === 0
+                          )
+                            return null;
 
                           return (
                             <>
@@ -1282,24 +1314,31 @@ export default function InvoiceInfoSection({
                                     heading={`Projets soldés (${completedRefs.length})`}
                                   >
                                     {completedRefs.map((ref) => (
-                                      <CommandItem
-                                        key={ref.reference}
-                                        value={`completed-${ref.reference}`}
-                                        disabled
-                                        className="flex items-center gap-2"
-                                      >
-                                        <ClipboardList className="h-4 w-4 text-muted-foreground shrink-0" />
-                                        <div className="flex-1 min-w-0">
-                                          <div className="font-normal truncate">
-                                            {ref.reference}
-                                          </div>
-                                          <div className="text-xs text-muted-foreground truncate">
-                                            {ref.count} facture(s) • Facturé:{" "}
-                                            {formatCurrency(ref.totalTTC)} •
-                                            Soldé à 100 %
-                                          </div>
-                                        </div>
-                                      </CommandItem>
+                                      <Tooltip key={ref.reference}>
+                                        <TooltipTrigger asChild>
+                                          <CommandItem
+                                            value={`completed-${ref.reference}`}
+                                            aria-disabled="true"
+                                            onSelect={() => {}}
+                                            className="flex items-center gap-2 opacity-50 cursor-not-allowed"
+                                          >
+                                            <ClipboardList className="h-4 w-4 text-muted-foreground shrink-0" />
+                                            <div className="flex-1 min-w-0">
+                                              <div className="font-normal truncate">
+                                                {ref.reference}
+                                              </div>
+                                              <div className="text-xs text-muted-foreground truncate">
+                                                {ref.count} facture(s) •
+                                                Facturé:{" "}
+                                                {formatCurrency(ref.totalTTC)}
+                                              </div>
+                                            </div>
+                                          </CommandItem>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="right">
+                                          Déjà facturé à 100 %
+                                        </TooltipContent>
+                                      </Tooltip>
                                     ))}
                                   </CommandGroup>
                                 </>
@@ -1326,8 +1365,9 @@ export default function InvoiceInfoSection({
                           return (
                             <>
                               {(referenceSearchTerm ||
-                                situationRefsData?.situationReferences?.length >
-                                  0) && <CommandSeparator />}
+                                visibleSituationRefsCount > 0) && (
+                                <CommandSeparator />
+                              )}
                               <CommandGroup
                                 heading={`Devis acceptés (${availableQuotes.length})`}
                               >
