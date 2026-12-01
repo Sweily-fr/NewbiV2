@@ -178,7 +178,7 @@ test.describe("Stockage : refus des nouveaux envois", () => {
 
   test("Envoi depuis l'écran : la fenêtre de refus propose l'offre supérieure avec son prix", async ({ page }) => {
     await ouvrir(page, "/dashboard/outils/documents-partages", { pret: page.getByPlaceholder("Rechercher...") });
-    await page.getByRole("button", { name: "Ajouter" }).first().click();
+    await page.getByRole("button", { name: "Importer", exact: true }).first().click();
     const choix = page.waitForEvent("filechooser");
     await page.getByRole("menuitem", { name: "Importer des fichiers" }).click();
     await (await choix).setFiles({ name: "contrat.pdf", mimeType: "application/pdf", buffer: PDF });
