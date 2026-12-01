@@ -1203,74 +1203,107 @@ export default function InvoiceInfoSection({
                         referenceFilter === "situations") &&
                         situationRefsData?.situationReferences?.length > 0 &&
                         (() => {
+                          // Un projet est "soldé" quand le montant facturé atteint
+                          // le montant du contrat (tolérance d'un centime pour les arrondis).
+                          const isFullyInvoiced = (ref) =>
+                            !!ref.contractTotal &&
+                            ref.contractTotal - (ref.totalTTC || 0) < 0.01;
                           const availableRefs =
                             situationRefsData.situationReferences.filter(
-                              (ref) => {
-                                if (
-                                  !ref.contractTotal ||
-                                  ref.contractTotal === 0
-                                )
-                                  return true;
-                                return ref.totalTTC < ref.contractTotal;
-                              },
+                              (ref) => !isFullyInvoiced(ref),
                             );
-
-                          if (availableRefs.length === 0) return null;
+                          const completedRefs =
+                            situationRefsData.situationReferences.filter(
+                              isFullyInvoiced,
+                            );
 
                           return (
                             <>
                               {referenceSearchTerm && <CommandSeparator />}
-                              <CommandGroup
-                                heading={`Projets existants (${availableRefs.length})`}
-                              >
-                                {availableRefs.map((ref) => {
-                                  const remaining = ref.contractTotal
-                                    ? ref.contractTotal - ref.totalTTC
-                                    : null;
-                                  return (
-                                    <CommandItem
-                                      key={ref.reference}
-                                      value={ref.reference}
-                                      onSelect={() => {
-                                        setValue(
-                                          "situationReference",
-                                          ref.reference,
-                                          { shouldDirty: true },
-                                        );
-                                        setValue("purchaseOrderNumber", "", {
-                                          shouldDirty: true,
-                                        });
-                                        setReferenceSearchOpen(false);
-                                        setReferenceSearchTerm("");
-                                        setReferenceFilter("all");
-                                      }}
-                                      className="flex items-center gap-2 cursor-pointer"
-                                    >
-                                      <ClipboardList className="h-4 w-4 text-primary shrink-0" />
-                                      <div className="flex-1 min-w-0">
-                                        <div className="font-normal truncate">
-                                          {ref.reference}
+                              {availableRefs.length > 0 && (
+                                <CommandGroup
+                                  heading={`Projets en cours (${availableRefs.length})`}
+                                >
+                                  {availableRefs.map((ref) => {
+                                    const remaining = ref.contractTotal
+                                      ? ref.contractTotal - ref.totalTTC
+                                      : null;
+                                    return (
+                                      <CommandItem
+                                        key={ref.reference}
+                                        value={ref.reference}
+                                        onSelect={() => {
+                                          setValue(
+                                            "situationReference",
+                                            ref.reference,
+                                            { shouldDirty: true },
+                                          );
+                                          setValue("purchaseOrderNumber", "", {
+                                            shouldDirty: true,
+                                          });
+                                          setReferenceSearchOpen(false);
+                                          setReferenceSearchTerm("");
+                                          setReferenceFilter("all");
+                                        }}
+                                        className="flex items-center gap-2 cursor-pointer"
+                                      >
+                                        <ClipboardList className="h-4 w-4 text-primary shrink-0" />
+                                        <div className="flex-1 min-w-0">
+                                          <div className="font-normal truncate">
+                                            {ref.reference}
+                                          </div>
+                                          <div className="text-xs text-muted-foreground truncate">
+                                            {ref.count} facture(s) • Facturé:{" "}
+                                            {formatCurrency(ref.totalTTC)}
+                                            {remaining !== null && (
+                                              <>
+                                                {" • "}
+                                                <span
+                                                  style={{ color: "#5a50ff" }}
+                                                >
+                                                  Reste:{" "}
+                                                  {formatCurrency(remaining)}
+                                                </span>
+                                              </>
+                                            )}
+                                          </div>
                                         </div>
-                                        <div className="text-xs text-muted-foreground truncate">
-                                          {ref.count} facture(s) • Facturé:{" "}
-                                          {formatCurrency(ref.totalTTC)}
-                                          {remaining !== null && (
-                                            <>
-                                              {" • "}
-                                              <span
-                                                style={{ color: "#5a50ff" }}
-                                              >
-                                                Reste:{" "}
-                                                {formatCurrency(remaining)}
-                                              </span>
-                                            </>
-                                          )}
+                                      </CommandItem>
+                                    );
+                                  })}
+                                </CommandGroup>
+                              )}
+                              {completedRefs.length > 0 && (
+                                <>
+                                  {availableRefs.length > 0 && (
+                                    <CommandSeparator />
+                                  )}
+                                  <CommandGroup
+                                    heading={`Projets soldés (${completedRefs.length})`}
+                                  >
+                                    {completedRefs.map((ref) => (
+                                      <CommandItem
+                                        key={ref.reference}
+                                        value={`completed-${ref.reference}`}
+                                        disabled
+                                        className="flex items-center gap-2"
+                                      >
+                                        <ClipboardList className="h-4 w-4 text-muted-foreground shrink-0" />
+                                        <div className="flex-1 min-w-0">
+                                          <div className="font-normal truncate">
+                                            {ref.reference}
+                                          </div>
+                                          <div className="text-xs text-muted-foreground truncate">
+                                            {ref.count} facture(s) • Facturé:{" "}
+                                            {formatCurrency(ref.totalTTC)} •
+                                            Soldé à 100 %
+                                          </div>
                                         </div>
-                                      </div>
-                                    </CommandItem>
-                                  );
-                                })}
-                              </CommandGroup>
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </>
+                              )}
                             </>
                           );
                         })()}
