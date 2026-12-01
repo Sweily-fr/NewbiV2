@@ -602,6 +602,13 @@ export const auth = betterAuth({
         required: false,
         defaultValue: false,
       },
+      // Sélecteur de référence (factures de situation) : afficher ou non
+      // les projets déjà facturés à 100 %
+      showFullyInvoicedSituations: {
+        type: "boolean",
+        required: false,
+        defaultValue: true,
+      },
       tutorialCompletedAt: {
         type: "date",
         required: false,
