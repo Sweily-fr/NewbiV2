@@ -182,7 +182,7 @@ function TagRow({ tag, onRename, onRecolor, onDelete }) {
   );
 }
 
-export function TagManager({ trigger }) {
+export function TagManager({ trigger, onChanged }) {
   const { tags } = useDocumentTags();
   const { updateTag } = useUpdateDocumentTag();
   const { deleteTag } = useDeleteDocumentTag();
@@ -219,9 +219,19 @@ export function TagManager({ trigger }) {
               <TagRow
                 key={tag.id}
                 tag={tag}
-                onRename={(name) => updateTag(tag.id, { name })}
+                onRename={async (name) => {
+                  await updateTag(tag.id, { name });
+                  onChanged?.();
+                }}
                 onRecolor={(color) => updateTag(tag.id, { color })}
-                onDelete={canDeleteTags ? () => deleteTag(tag.id) : undefined}
+                onDelete={
+                  canDeleteTags
+                    ? async () => {
+                        await deleteTag(tag.id);
+                        onChanged?.();
+                      }
+                    : undefined
+                }
               />
             ))
           )}
