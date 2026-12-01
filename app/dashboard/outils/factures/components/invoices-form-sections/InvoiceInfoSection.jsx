@@ -1314,31 +1314,36 @@ export default function InvoiceInfoSection({
                                     heading={`Projets soldés (${completedRefs.length})`}
                                   >
                                     {completedRefs.map((ref) => (
-                                      <Tooltip key={ref.reference}>
-                                        <TooltipTrigger asChild>
-                                          <CommandItem
-                                            value={`completed-${ref.reference}`}
-                                            aria-disabled="true"
-                                            onSelect={() => {}}
-                                            className="flex items-center gap-2 opacity-50 cursor-not-allowed"
-                                          >
-                                            <ClipboardList className="h-4 w-4 text-muted-foreground shrink-0" />
-                                            <div className="flex-1 min-w-0">
-                                              <div className="font-normal truncate">
-                                                {ref.reference}
-                                              </div>
-                                              <div className="text-xs text-muted-foreground truncate">
-                                                {ref.count} facture(s) •
-                                                Facturé:{" "}
-                                                {formatCurrency(ref.totalTTC)}
+                                      <CommandItem
+                                        key={ref.reference}
+                                        value={`completed-${ref.reference}`}
+                                        aria-disabled="true"
+                                        onSelect={() => {}}
+                                        className="p-0 opacity-50 cursor-not-allowed"
+                                      >
+                                        {/* Le déclencheur est à l'intérieur de l'item : cmdk écrase
+                                            les gestionnaires de pointeur posés sur l'item lui-même */}
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <div className="flex w-full items-center gap-2 px-2 py-1.5">
+                                              <ClipboardList className="h-4 w-4 text-muted-foreground shrink-0" />
+                                              <div className="flex-1 min-w-0">
+                                                <div className="font-normal truncate">
+                                                  {ref.reference}
+                                                </div>
+                                                <div className="text-xs text-muted-foreground truncate">
+                                                  {ref.count} facture(s) •
+                                                  Facturé:{" "}
+                                                  {formatCurrency(ref.totalTTC)}
+                                                </div>
                                               </div>
                                             </div>
-                                          </CommandItem>
-                                        </TooltipTrigger>
-                                        <TooltipContent side="right">
-                                          Déjà facturé à 100 %
-                                        </TooltipContent>
-                                      </Tooltip>
+                                          </TooltipTrigger>
+                                          <TooltipContent side="right">
+                                            Déjà facturé à 100 %
+                                          </TooltipContent>
+                                        </Tooltip>
+                                      </CommandItem>
                                     ))}
                                   </CommandGroup>
                                 </>
