@@ -47,15 +47,17 @@ const ECRITURE = {
   "button Base > Modifier un scénario": { menu: ["Optimiste"] },
   // Cellules des mois à venir : une par ligne de catégorie et par mois
   ...Object.fromEntries(
-    ["Autres revenus", "Loyer", "Abonnements", "Logiciels", "Marketing", "Services publics"].map((categorie) => [
+    ["Autres revenus", "Loyer", "Logiciels", "Marketing", "Services publics"].map((categorie) => [
       `button Ajouter une prévision « ${categorie} » en (mois)`,
       { fenetre: "Nouvelle saisie" },
     ]),
   ),
   // Lignes des catégories qui n'ont que des montants réels sur la période
   // (ventes et dépenses du jeu de test) : présentes ou non selon le jour.
+  // « Abonnements » ne tient qu'à la transaction CB SPOTIFY de la veille :
+  // le 1er du mois, elle tombe le mois précédent et la ligne disparaît.
   ...Object.fromEntries(
-    ["Ventes", "Transport", "Matériel", "Repas", "Autres dépenses"].map((categorie) => [
+    ["Ventes", "Abonnements", "Transport", "Matériel", "Repas", "Autres dépenses"].map((categorie) => [
       `button Ajouter une prévision « ${categorie} » en (mois)`,
       { fenetre: "Nouvelle saisie", facultatif: true },
     ]),
