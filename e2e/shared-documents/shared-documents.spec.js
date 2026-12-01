@@ -7,11 +7,11 @@ async function waitForSharedDocumentsPage(page) {
     timeout: 45000,
   });
 
-  // Attendre un indicateur (titre, ou bouton "Ajouter")
+  // Attendre un indicateur (titre, ou bouton "Importer")
   await expect(
     page
       .locator("text=Documents partagés")
-      .or(page.locator('button:has-text("Ajouter")'))
+      .or(page.locator('button:has-text("Importer")'))
       .or(page.locator("text=Documents à classer"))
       .first(),
   ).toBeVisible({ timeout: 30000 });
@@ -43,14 +43,13 @@ test.describe("Documents partagés", () => {
     });
   });
 
-  test("Flow: Bouton 'Ajouter' (upload de fichiers) visible", async ({
+  test("Flow: Bouton 'Importer' (upload de fichiers) visible", async ({
     authenticatedPage: page,
   }) => {
     await waitForSharedDocumentsPage(page);
 
     const addBtn = page
-      .locator('button:has-text("Ajouter")')
-      .or(page.locator('button:has-text("Importer")'))
+      .locator('button:has-text("Importer")')
       .or(page.locator('button:has-text("Téléverser")'))
       .or(page.locator('button:has-text("Upload")'))
       .first();
@@ -138,15 +137,15 @@ test.describe("Documents partagés", () => {
     expect(hasSearch || (bodyText && bodyText.length > 200)).toBeTruthy();
   });
 
-  test("Flow: Clic sur 'Ajouter' → menu d'upload", async ({
+  test("Flow: Clic sur 'Importer' → menu d'upload", async ({
     authenticatedPage: page,
   }) => {
     await waitForSharedDocumentsPage(page);
 
-    const addBtn = page.locator('button:has-text("Ajouter")').first();
+    const addBtn = page.locator('button:has-text("Importer")').first();
 
     if (!(await addBtn.isVisible({ timeout: 5000 }).catch(() => false))) {
-      test.skip(true, "Bouton 'Ajouter' non disponible");
+      test.skip(true, "Bouton 'Importer' non disponible");
     }
 
     const isDisabled = await addBtn.isDisabled().catch(() => false);
