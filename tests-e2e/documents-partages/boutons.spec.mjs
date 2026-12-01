@@ -18,9 +18,9 @@ const boutonIcone = (page, icone) => page.locator(`main button:has(svg.lucide-${
 test.describe("Documents partagés (propriétaire) : les commandes agissent", () => {
   test.use({ storageState: connecte(SESSION_TOKEN_COLLAB) });
 
-  test("« Ajouter » propose d'importer des fichiers ou un dossier", async ({ page }) => {
+  test("« Importer » propose d'importer des fichiers ou un dossier", async ({ page }) => {
     await ouvrirDocs(page);
-    await page.getByRole("button", { name: "Ajouter" }).first().click();
+    await page.getByRole("button", { name: "Importer", exact: true }).first().click();
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem", { name: "Importer des fichiers" })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Importer un dossier" })).toBeVisible();
@@ -60,9 +60,9 @@ test.describe("Documents partagés (propriétaire) : les commandes agissent", ()
 
 test.describe("Documents partagés (éditeur) : peut ajouter", () => {
   test.use({ storageState: connecte(SESSION_TOKEN_COLLAB_EDITEUR) });
-  test("« Ajouter » et « Nouveau dossier » visibles", async ({ page }) => {
+  test("« Importer » et « Nouveau dossier » visibles", async ({ page }) => {
     await ouvrirDocs(page);
-    await expect(page.getByRole("button", { name: "Ajouter" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Importer", exact: true }).first()).toBeVisible();
     await expect(boutonIcone(page, "folder-plus").first()).toBeVisible();
   });
 });
@@ -71,7 +71,7 @@ test.describe("Documents partagés (membre, lecture seule)", () => {
   test.use({ storageState: connecte(SESSION_TOKEN_COLLAB_MEMBRE) });
   test("Ni import, ni nouveau dossier, ni automatisations", async ({ page }) => {
     await ouvrirDocs(page);
-    await expect(page.getByRole("button", { name: "Ajouter" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Importer", exact: true })).toHaveCount(0);
     await expect(boutonIcone(page, "folder-plus")).toHaveCount(0);
     await expect(boutonIcone(page, "zap")).toHaveCount(0);
   });
