@@ -23,6 +23,7 @@ import {
 } from "./index";
 import { EndHour, StartHour } from "./constants";
 import { cn } from "@/src/lib/utils";
+import { AvailabilityColumn } from "./availability-overlay";
 
 // DayView props converted to JSDoc
 /**
@@ -47,6 +48,7 @@ export const DayView = React.memo(function DayView({
   events,
   onEventSelect,
   onEventCreate,
+  availability = null,
 }) {
   const hours = useMemo(() => {
     const dayStart = startOfDay(currentDate);
@@ -254,6 +256,13 @@ export const DayView = React.memo(function DayView({
           </div>
 
           <div className="relative">
+            {/* Indisponibilités des membres choisis (filtres) */}
+            {availability?.length > 0 && (
+              <AvailabilityColumn
+                day={currentDate}
+                availability={availability}
+              />
+            )}
             {/* Positioned events */}
             {positionedEvents.map((positionedEvent) => (
               <div

@@ -55,6 +55,13 @@ import { CalendarFiltersButton } from "./calendar-filters";
 import { DefaultStartHour } from "./constants";
 import { CalendarOverdueButton } from "./calendar-overdue-button";
 import { ColorLegend } from "./color-legend";
+import { AvailabilityLegend } from "./availability-overlay";
+import { useTeamAvailability } from "@/src/hooks/useTeamAvailability";
+import {
+  availabilityColor,
+  readAvailabilityMembers,
+  storeAvailabilityMembers,
+} from "@/src/utils/team-availability";
 import { LinkedItemSheet } from "./linked-item-sheet";
 import {
   AppointmentEventSheet,
@@ -157,6 +164,8 @@ export function EventCalendar({
     hiddenSourcesForView(DEFAULT_VIEW),
   );
   const [taskAssignee, setTaskAssignee] = useState("all");
+  // Membres dont les indisponibilités s'affichent sur la grille
+  const [availabilityMembers, setAvailabilityMembers] = useState(NO_MEMBERS);
 
   // Droits du rôle sur le calendrier (tout autorisé tant que la grille
   // n'est pas chargée, l'API refuse de toute façon)
@@ -182,6 +191,7 @@ export function EventCalendar({
   // Lu après le premier rendu : le rendu serveur ne connaît pas le stockage
   useEffect(() => {
     setHiddenSources(readHiddenSources());
+    setAvailabilityMembers(readAvailabilityMembers());
     try {
       setTaskAssignee(localStorage.getItem(TASK_ASSIGNEE_KEY) || "all");
     } catch {
@@ -196,6 +206,11 @@ export function EventCalendar({
     } catch {
       // Stockage indisponible (navigation privée) : choix non retenu
     }
+  }, []);
+
+  const changeAvailabilityMembers = useCallback((ids) => {
+    setAvailabilityMembers(ids);
+    storeAvailabilityMembers(ids);
   }, []);
 
   const selectView = useCallback((viewKey) => {
@@ -269,6 +284,60 @@ export function EventCalendar({
     members.some((member) => member.id === taskAssignee)
       ? taskAssignee
       : "all";
+
+  // Indisponibilités : membres encore dans l'espace, une couleur chacun
+  // (ordre de la liste des membres, stable d'une page à l'autre)
+  const availabilityColors = useMemo(
+    () =>
+      Object.fromEntries(
+        members.map((member, index) => [member.id, availabilityColor(index)]),
+      ),
+    [members],
+  );
+  const activeAvailabilityMembers = useMemo(
+    () =>
+      members.length > 1
+        ? members
+            .filter((member) => availabilityMembers.includes(member.id))
+            .map((member) => member.id)
+        : NO_MEMBERS,
+    [members, availabilityMembers],
+  );
+  const showsAvailability =
+    activeAvailabilityMembers.length > 0 && view !== "agenda";
+  const { members: availabilityData, unavailable: availabilityUnavailable } =
+    useTeamAvailability({
+      from: range.from,
+      to: range.to,
+      userIds: showsAvailability ? activeAvailabilityMembers : NO_MEMBERS,
+    });
+  const availability = useMemo(() => {
+    if (!showsAvailability) return null;
+    const byId = new Map(
+      availabilityData.map((entry) => [String(entry.userId), entry]),
+    );
+    return activeAvailabilityMembers
+      .map((id) => {
+        const entry = byId.get(id);
+        if (!entry) return null;
+        const member = members.find((candidate) => candidate.id === id);
+        return {
+          userId: id,
+          name: id === currentUserId ? "Moi" : member?.name || entry.name || "",
+          color: availabilityColors[id],
+          connectedCalendars: entry.connectedCalendars,
+          slots: entry.slots,
+        };
+      })
+      .filter(Boolean);
+  }, [
+    showsAvailability,
+    availabilityData,
+    activeAvailabilityMembers,
+    members,
+    currentUserId,
+    availabilityColors,
+  ]);
 
   // Tout ce qui est en retard, quelle que soit la date
   const { items: overdueItems, truncated: overdueTruncated } =
@@ -967,6 +1036,9 @@ export function EventCalendar({
               currentUserId={currentUserId}
               taskAssignee={activeTaskAssignee}
               onTaskAssigneeChange={changeTaskAssignee}
+              availabilityMembers={activeAvailabilityMembers}
+              availabilityColors={availabilityColors}
+              onAvailabilityChange={changeAvailabilityMembers}
             />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1118,12 +1190,21 @@ export function EventCalendar({
         {/* Les vues prennent la hauteur restante : la grille du mois se
             partage la place, semaine, jour et agenda défilent à l'intérieur.
             Vue mois sur grand écran : volet du jour choisi à droite */}
+        {showsAvailability && (
+          <AvailabilityLegend
+            availability={availability}
+            unavailable={availabilityUnavailable}
+            monthView={view === "mois"}
+            onHide={() => changeAvailabilityMembers(NO_MEMBERS)}
+          />
+        )}
         <div ref={viewsRef} className="flex min-h-0 flex-1">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {view === "mois" && (
               <MonthView
                 currentDate={currentDate}
                 events={displayedEvents}
+                availability={availability}
                 onEventSelect={handleEventSelect}
                 onEventCreate={handleEventCreate}
                 selectedDay={showDayPanel ? panelDay : null}
@@ -1135,6 +1216,7 @@ export function EventCalendar({
               <WeekView
                 currentDate={currentDate}
                 events={displayedEvents}
+                availability={availability}
                 onEventSelect={handleEventSelect}
                 onEventCreate={handleEventCreate}
               />
@@ -1143,6 +1225,7 @@ export function EventCalendar({
               <DayView
                 currentDate={currentDate}
                 events={displayedEvents}
+                availability={availability}
                 onEventSelect={handleEventSelect}
                 onEventCreate={handleEventCreate}
               />
