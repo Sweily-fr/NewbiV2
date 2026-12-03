@@ -11,19 +11,20 @@ export const useKanbanDnDSimple = (
   setLocalColumns,
   reorderColumns,
   markReorderAction,
-  selectedMemberIds = [], // Filtre par membres (multi-sélection)
+  // Prédicat « tâche visible » quand un filtre ou une recherche est actif
+  // (null = aucun filtre). Accepte aussi, pour compatibilité, une liste
+  // d'ids de membres.
+  visibleTaskFilter = null,
 ) => {
-  const hasFilter = Array.isArray(selectedMemberIds)
-    ? selectedMemberIds.length > 0
-    : !!selectedMemberIds;
-  const matchesFilter = (task) => {
-    if (!hasFilter) return true;
-    if (!task?.assignedMembers) return false;
-    const ids = Array.isArray(selectedMemberIds)
-      ? selectedMemberIds
-      : [selectedMemberIds];
-    return task.assignedMembers.some((id) => ids.includes(id));
-  };
+  let matchesFilter = null;
+  if (typeof visibleTaskFilter === "function") {
+    matchesFilter = visibleTaskFilter;
+  } else if (Array.isArray(visibleTaskFilter) && visibleTaskFilter.length > 0) {
+    matchesFilter = (task) =>
+      Array.isArray(task?.assignedMembers) &&
+      task.assignedMembers.some((id) => visibleTaskFilter.includes(id));
+  }
+  const hasFilter = Boolean(matchesFilter);
 
   const handleDragEnd = useCallback(
     async (result) => {
@@ -292,7 +293,8 @@ export const useKanbanDnDSimple = (
       reorderColumns,
       workspaceId,
       markReorderAction,
-      selectedMemberIds,
+      matchesFilter,
+      hasFilter,
     ],
   );
 
