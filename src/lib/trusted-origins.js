@@ -41,10 +41,26 @@ export function isAcceptedExpoOrigin(value, env = process.env) {
   return mobileSchemes(env).some((scheme) => value.startsWith(scheme));
 }
 
+/**
+ * Adresses du déploiement de prévisualisation Vercel lui-même : l'adresse
+ * propre au déploiement (VERCEL_URL, « newbi-v2-xxxx-….vercel.app ») et
+ * celle de la branche (VERCEL_BRANCH_URL). Sans elles, Better Auth refuse
+ * la connexion depuis une preview (403 « Invalid origin »). Seulement en
+ * prévisualisation, jamais en production.
+ */
+export function previewDeploymentOrigins(env = process.env) {
+  if (env.VERCEL_ENV !== "preview") return [];
+  return [env.VERCEL_URL, env.VERCEL_BRANCH_URL]
+    .map((host) => host?.trim())
+    .filter(Boolean)
+    .map((host) => `https://${host}`);
+}
+
 export function buildTrustedOrigins(request, env = process.env) {
   const origins = [
     ...BASE_ORIGINS,
     ...(isProductionDeployment(env) ? [] : [LOCAL_ORIGIN]),
+    ...previewDeploymentOrigins(env),
     ...mobileSchemes(env).filter((s) => !BASE_ORIGINS.includes(s)),
     ...(env.ADDITIONAL_TRUSTED_ORIGINS?.split(",")
       .map((o) => o.trim())
