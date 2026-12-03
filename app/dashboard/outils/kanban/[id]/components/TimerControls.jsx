@@ -27,12 +27,17 @@ import {
 } from "@/src/graphql/kanbanQueries";
 import { toast } from "@/src/utils/debouncedToast";
 import { useWorkspace } from "@/src/hooks/useWorkspace";
+import { useMyPermissions } from "@/src/hooks/useMyPermissions";
 
 /**
  * Composant pour gérer le timer et les paramètres de facturation
  */
 export function TimerControls({ taskId, timeTracking, onTimerUpdate }) {
   const { workspaceId } = useWorkspace();
+  // Case « Modifier le temps à la main » du rôle : sans elle, le membre
+  // démarre et arrête le timer mais n'ajoute pas de temps ni ne le remet à zéro
+  const { isReady, canDo } = useMyPermissions();
+  const canEditTime = isReady && canDo("kanban", "editTime");
   const [currentTime, setCurrentTime] = useState(0);
   const [hourlyRate, setHourlyRate] = useState("");
   const [roundingOption, setRoundingOption] = useState("none");
@@ -250,52 +255,55 @@ export function TimerControls({ taskId, timeTracking, onTimerUpdate }) {
         </div>
       )}
 
-      {/* Séparateur */}
-      <div className="border-t border-border/40" />
-
       {/* Ajouter manuellement */}
-      <div className="px-4 py-2.5">
-        {!showManual ? (
-          <button
-            onClick={() => setShowManual(true)}
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5"
-            disabled={isRunning}
-          >
-            <Pencil className="h-3 w-3" />
-            Ajouter du temps manuellement
-          </button>
-        ) : (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <input
-                value={manualInput}
-                onChange={(e) => setManualInput(e.target.value)}
-                placeholder="Ex: 1h 30m"
-                className="flex-1 h-8 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus:ring-1 focus:ring-[#5A50FF]/30 focus:border-ring placeholder:text-muted-foreground/40"
-                autoFocus
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleManualAdd();
-                  if (e.key === "Escape") setShowManual(false);
-                }}
-              />
-              <Button
-                size="sm"
-                className="h-8 px-3 text-xs bg-[#5A50FF] hover:bg-[#4a42d4] text-white"
-                onClick={handleManualAdd}
-                disabled={addingManual || !manualInput.trim()}
+      {canEditTime && (
+        <>
+          <div className="border-t border-border/40" />
+
+          <div className="px-4 py-2.5">
+            {!showManual ? (
+              <button
+                onClick={() => setShowManual(true)}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5"
+                disabled={isRunning}
               >
-                Ajouter
-              </Button>
-            </div>
-            <button
-              onClick={() => setShowManual(false)}
-              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            >
-              Annuler
-            </button>
+                <Pencil className="h-3 w-3" />
+                Ajouter du temps manuellement
+              </button>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={manualInput}
+                    onChange={(e) => setManualInput(e.target.value)}
+                    placeholder="Ex: 1h 30m"
+                    className="flex-1 h-8 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus:ring-1 focus:ring-[#5A50FF]/30 focus:border-ring placeholder:text-muted-foreground/40"
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleManualAdd();
+                      if (e.key === "Escape") setShowManual(false);
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    className="h-8 px-3 text-xs bg-[#5A50FF] hover:bg-[#4a42d4] text-white"
+                    onClick={handleManualAdd}
+                    disabled={addingManual || !manualInput.trim()}
+                  >
+                    Ajouter
+                  </Button>
+                </div>
+                <button
+                  onClick={() => setShowManual(false)}
+                  className="text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                  Annuler
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
 
       {/* Séparateur */}
       <div className="border-t border-border/40" />
@@ -366,7 +374,7 @@ export function TimerControls({ taskId, timeTracking, onTimerUpdate }) {
       </div>
 
       {/* Reset */}
-      {hasTime && !isRunning && (
+      {canEditTime && hasTime && !isRunning && (
         <>
           <div className="border-t border-border/40" />
           <div className="px-4 py-2">
