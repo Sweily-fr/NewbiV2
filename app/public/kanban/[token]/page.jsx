@@ -103,6 +103,9 @@ import {
   ImagePlus,
   ZoomIn,
   Lock,
+  Play,
+  FileText,
+  Download,
 } from "lucide-react";
 import {
   format,
@@ -942,6 +945,102 @@ function ProfileModal({
   );
 }
 
+// Pièces jointes (tâches et commentaires) : une vidéo se lit dans un lecteur
+// <video>, une image s'affiche en <img>, tout autre fichier devient un lien.
+function getAttachmentKind(attachment) {
+  const type = (attachment?.contentType || "").toLowerCase();
+  if (type.startsWith("video/")) return "video";
+  if (type.startsWith("image/")) return "image";
+  const name = (attachment?.fileName || attachment?.url || "").toLowerCase();
+  if (/\.(mp4|webm|mov|m4v|avi|mkv)(\?|$)/.test(name)) return "video";
+  if (/\.(jpe?g|png|gif|webp|avif|svg)(\?|$)/.test(name)) return "image";
+  // Anciennes pièces jointes sans type : on les traite comme des images
+  if (!type) return "image";
+  return "file";
+}
+
+function PublicAttachment({ attachment, index = 0, thumbClassName = "h-24" }) {
+  const kind = getAttachmentKind(attachment);
+  const label = attachment.fileName || `Pièce jointe ${index + 1}`;
+
+  if (kind === "file") {
+    return (
+      <a
+        href={attachment.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`flex flex-col items-center justify-center gap-1 rounded-lg border border-border hover:border-primary/50 transition-colors p-2 text-center ${thumbClassName}`}
+      >
+        <FileText className="h-6 w-6 text-muted-foreground" />
+        <span className="text-xs truncate max-w-full">{label}</span>
+        <Download className="h-3 w-3 text-muted-foreground" />
+      </a>
+    );
+  }
+
+  const isVideo = kind === "video";
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <div
+          className={`relative group cursor-pointer rounded-lg overflow-hidden border border-border hover:border-primary/50 transition-colors ${isVideo ? "bg-black" : ""}`}
+        >
+          {isVideo ? (
+            <>
+              <video
+                src={attachment.url}
+                className={`w-full object-cover ${thumbClassName}`}
+                muted
+                playsInline
+                preload="metadata"
+              />
+              <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center">
+                  <Play className="h-4 w-4 text-black fill-black ml-0.5" />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <img
+                src={attachment.url}
+                alt={label}
+                className={`w-full object-cover ${thumbClassName}`}
+              />
+              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                <ZoomIn className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+              </div>
+            </>
+          )}
+        </div>
+      </DialogTrigger>
+      <DialogContent
+        className={`max-w-4xl p-0 overflow-hidden ${isVideo ? "bg-black" : ""}`}
+      >
+        <DialogTitle className="sr-only">
+          {isVideo ? "Lecture de la vidéo" : "Aperçu de l'image"}
+        </DialogTitle>
+        {isVideo ? (
+          <video
+            src={attachment.url}
+            className="w-full h-auto max-h-[80vh]"
+            controls
+            autoPlay
+            playsInline
+          />
+        ) : (
+          <img
+            src={attachment.url}
+            alt={label}
+            className="w-full h-auto max-h-[80vh] object-contain"
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // TaskCard Component - Style identique à l'interface utilisateur connecté
 function PublicTaskCard({ task, onEdit }) {
   const [showDescPopover, setShowDescPopover] = useState(false);
@@ -1538,31 +1637,13 @@ function PublicTaskActivity({
           {/* Affichage des images du commentaire */}
           {comment.images && comment.images.length > 0 && (
             <div className="grid grid-cols-2 gap-2 mt-2">
-              {comment.images.map((image) => (
-                <Dialog key={image.id}>
-                  <DialogTrigger asChild>
-                    <div className="relative cursor-pointer group overflow-hidden rounded-md border border-border hover:border-primary/50 transition-colors">
-                      <img
-                        src={image.url}
-                        alt={image.fileName}
-                        className="w-full h-20 object-cover"
-                      />
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                        <ZoomIn className="h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                      </div>
-                    </div>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-4xl p-0 overflow-hidden">
-                    <DialogTitle className="sr-only">
-                      Aperçu de l'image
-                    </DialogTitle>
-                    <img
-                      src={image.url}
-                      alt={image.fileName}
-                      className="w-full h-auto max-h-[80vh] object-contain"
-                    />
-                  </DialogContent>
-                </Dialog>
+              {comment.images.map((image, index) => (
+                <PublicAttachment
+                  key={image.id || index}
+                  attachment={image}
+                  index={index}
+                  thumbClassName="h-20"
+                />
               ))}
             </div>
           )}
@@ -3221,39 +3302,24 @@ function PublicTaskModal({
                 </div>
               )}
 
-              {/* Images de la tâche (lecture seule) */}
+              {/* Pièces jointes de la tâche (lecture seule) : images, vidéos, fichiers */}
               {task.images?.length > 0 && (
                 <div className="space-y-3 mt-6">
                   <div className="flex items-center gap-2">
                     <ImagePlus className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">Images</span>
+                    <span className="text-sm font-medium">Pièces jointes</span>
                     <span className="text-xs text-muted-foreground">
                       ({task.images.length})
                     </span>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3 pl-6">
                     {task.images.map((image, index) => (
-                      <Dialog key={image.id || index}>
-                        <DialogTrigger asChild>
-                          <div className="relative group cursor-pointer rounded-lg overflow-hidden border border-border hover:border-primary/50 transition-colors">
-                            <img
-                              src={image.url}
-                              alt={image.fileName || `Image ${index + 1}`}
-                              className="w-full h-24 object-cover"
-                            />
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                              <ZoomIn className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                            </div>
-                          </div>
-                        </DialogTrigger>
-                        <DialogContent className="max-w-4xl p-0">
-                          <img
-                            src={image.url}
-                            alt={image.fileName || `Image ${index + 1}`}
-                            className="w-full h-auto max-h-[80vh] object-contain"
-                          />
-                        </DialogContent>
-                      </Dialog>
+                      <PublicAttachment
+                        key={image.id || index}
+                        attachment={image}
+                        index={index}
+                        thumbClassName="h-24"
+                      />
                     ))}
                   </div>
                 </div>
@@ -3564,31 +3630,16 @@ function PublicTaskModal({
                   <div className="space-y-2">
                     <Label className="text-sm font-normal flex items-center gap-2">
                       <ImagePlus className="h-4 w-4 text-muted-foreground" />
-                      Images ({task.images.length})
+                      Pièces jointes ({task.images.length})
                     </Label>
                     <div className="grid grid-cols-2 gap-2">
                       {task.images.map((image, index) => (
-                        <Dialog key={image.id || index}>
-                          <DialogTrigger asChild>
-                            <div className="relative group cursor-pointer rounded-lg overflow-hidden border border-border">
-                              <img
-                                src={image.url}
-                                alt={image.fileName || `Image ${index + 1}`}
-                                className="w-full h-20 object-cover"
-                              />
-                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                                <ZoomIn className="h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                              </div>
-                            </div>
-                          </DialogTrigger>
-                          <DialogContent className="max-w-4xl p-0">
-                            <img
-                              src={image.url}
-                              alt={image.fileName || `Image ${index + 1}`}
-                              className="w-full h-auto max-h-[80vh] object-contain"
-                            />
-                          </DialogContent>
-                        </Dialog>
+                        <PublicAttachment
+                          key={image.id || index}
+                          attachment={image}
+                          index={index}
+                          thumbClassName="h-20"
+                        />
                       ))}
                     </div>
                   </div>
