@@ -159,10 +159,12 @@ export default function MenuSection({ canManageOrgSettings = true }) {
         </div>
       ))}
 
+      {/* Barre collée en bas de la zone qui défile : toujours visible */}
       {canManageOrgSettings && (
-        <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end pt-2">
+        <div className="sticky bottom-0 z-10 -mx-2 flex flex-row justify-end gap-2 border-t border-[#eeeff1] bg-white px-2 py-2.5 dark:border-[#232323] dark:bg-[#0A0A0A]">
           <Button
             type="button"
+            size="sm"
             variant="outline"
             className="cursor-pointer"
             disabled={isSaving || (!hasCustomLabels && !isDirty)}
@@ -172,6 +174,7 @@ export default function MenuSection({ canManageOrgSettings = true }) {
           </Button>
           <Button
             type="button"
+            size="sm"
             className="bg-[#5b4eff] cursor-pointer hover:bg-[#5b4eff] dark:text-white"
             disabled={isSaving || !isDirty}
             onClick={() => save(current, "Noms du menu enregistrés")}
