@@ -52,6 +52,14 @@ export const PLANS_DISPLAY = [
   },
 ];
 
+/**
+ * Date du dernier changement de prix en ligne (AAAA-MM-JJ).
+ * Sert de `lastModified` dans le sitemap aux pages qui affichent les prix
+ * (accueil, /tarifs, /faq, produits, métiers, statuts), pour que Google sache
+ * qu'elles ont changé. À METTRE À JOUR à chaque changement de grille.
+ */
+export const PRICES_UPDATED_AT = "2026-11-25";
+
 export const CURRENCY_SYMBOL = "€";
 export const PRICE_QUALIFIER = "TTC";
 

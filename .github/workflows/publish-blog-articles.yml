@@ -2,8 +2,21 @@ name: Publish Blog Articles
 
 # Publication quotidienne du blog (plan éditorial v2 : 2 articles par jour
 # ouvré). Le script prend les prochains articles non publiés de
-# content/blog/_publication-queue.json, passe published: true, puis le
-# commit sur main déclenche le déploiement Vercel.
+# content/blog/_publication-queue.json et passe published: true. Le commit
+# part sur la branche blog/publication-auto, dans une PR vers main en fusion
+# automatique : la fusion, une fois les checks requis verts, déclenche le
+# déploiement Vercel.
+#
+# Pourquoi une PR : depuis le 25/11/2026, main exige des checks (build, tests,
+# E2E) et la règle s'applique aussi aux admins. Le push direct sur main était
+# refusé (GH006) et aucun article n'est sorti du 25/11 au 03/12.
+#
+# Jeton : une PR ouverte ou poussée avec le GITHUB_TOKEN du workflow ne
+# déclenche PAS les autres workflows (règle GitHub), donc les checks requis ne
+# tourneraient jamais et la fusion automatique attendrait indéfiniment. Il faut
+# le secret BLOG_PUBLISH_TOKEN : un jeton à accès fin limité à ce dépôt, avec
+# « Contents: Read and write » et « Pull requests: Read and write ». Sans lui,
+# la PR est quand même ouverte, mais il faut la fusionner à la main.
 #
 # Images : sans secret OPENAI_API_KEY, on publie avec --skip-images (les
 # articles du plan v2 ne contiennent pas de balise <Image>). Avec la clé, le
@@ -32,6 +45,7 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: write
 
 concurrency:
   group: publish-blog-articles
@@ -52,6 +66,35 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # Le push de la branche de publication doit venir de ce jeton pour
+          # que les checks de la PR se déclenchent (voir en-tête).
+          token: ${{ secrets.BLOG_PUBLISH_TOKEN || github.token }}
+
+      # Une seule branche de publication, réutilisée : si la PR de la veille
+      # attend encore ses checks, on repart de sa branche pour ne pas publier
+      # deux fois les mêmes articles dans deux PR concurrentes.
+      - name: Préparer la branche de publication
+        id: branche
+        env:
+          GH_TOKEN: ${{ secrets.BLOG_PUBLISH_TOKEN || github.token }}
+          BRANCHE: blog/publication-auto
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCHE" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$PR" ]; then
+            echo "PR de publication #$PR encore ouverte : on la complète."
+            git fetch origin "$BRANCHE"
+            git checkout -B "$BRANCHE" "origin/$BRANCHE"
+            if ! git merge --no-edit origin/main; then
+              git merge --abort || true
+              echo "::error::La branche $BRANCHE est en conflit avec main : fusionner ou fermer la PR #$PR à la main."
+              exit 1
+            fi
+          else
+            git checkout -B "$BRANCHE" origin/main
+          fi
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -95,33 +138,60 @@ jobs:
             node scripts/publish-articles.js ${{ github.event.inputs.count }} $FLAGS
           fi
 
-      - name: Commit and push to main
+      - name: Commit et PR de publication vers main
         id: commit
+        env:
+          GH_TOKEN: ${{ secrets.BLOG_PUBLISH_TOKEN || github.token }}
+          AVEC_JETON: ${{ secrets.BLOG_PUBLISH_TOKEN != '' }}
+          BRANCHE: blog/publication-auto
+          PR: ${{ steps.branche.outputs.pr }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
           git add content/blog/ public/blog/
           if git diff --staged --quiet; then
             echo "No changes to commit"
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git commit -m "blog: publish articles $(date +%Y-%m-%d)"
-          git push --no-verify origin main
+          JOUR=$(date +%Y-%m-%d)
+          git commit -m "blog: publish articles $JOUR"
+          if [ -n "$PR" ]; then
+            git push --no-verify origin "$BRANCHE"
+          else
+            # La branche distante est celle d'une publication déjà fusionnée :
+            # on la remplace.
+            git push --no-verify --force origin "$BRANCHE"
+            CORPS="Publication automatique du plan éditorial (workflow Publish Blog Articles). Fusion automatique dès que les checks requis de main sont verts."
+            if [ "$AVEC_JETON" != "true" ]; then
+              CORPS="$CORPS
+
+          ⚠️ Secret BLOG_PUBLISH_TOKEN absent : les checks ne se déclenchent pas sur une PR ouverte par le workflow. Fusionner cette PR à la main."
+            fi
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCHE" \
+              --title "blog: publication du $JOUR" --body "$CORPS"
+          fi
+          gh pr merge "$BRANCHE" --repo "$GITHUB_REPOSITORY" --auto --merge \
+            || echo "::warning::Fusion automatique non activée : vérifier l'option « Allow auto-merge » du dépôt."
+          if [ "$AVEC_JETON" != "true" ]; then
+            echo "::warning::Secret BLOG_PUBLISH_TOKEN absent : la PR de publication doit être fusionnée à la main."
+          fi
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       # develop ne doit jamais être en retard sur main : on y reporte le commit
-      # de publication. En cas de conflit (rare : develop a touché les mêmes
-      # fichiers), on laisse develop tel quel et on le signale.
-      - name: Back-merge main into develop
+      # de publication tout de suite (develop n'est pas protégée). Le même
+      # commit arrivera sur main à la fusion de la PR. En cas de conflit (rare :
+      # develop a touché les mêmes fichiers), on laisse develop tel quel et on
+      # le signale.
+      - name: Report du commit de publication sur develop
         if: steps.commit.outputs.pushed == 'true'
+        env:
+          BRANCHE: blog/publication-auto
         run: |
           git fetch origin develop
           git checkout -B develop origin/develop
-          if git merge --no-edit origin/main; then
+          if git merge --no-edit "$BRANCHE"; then
             git push --no-verify origin develop
           else
-            echo "::warning::Back-merge main → develop en conflit : à faire à la main (git checkout develop && git merge main)."
+            echo "::warning::Report de la publication sur develop en conflit : à faire à la main (git checkout develop && git merge origin/$BRANCHE)."
             git merge --abort || true
           fi
 
