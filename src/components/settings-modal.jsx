@@ -696,7 +696,7 @@ export function SettingsModal({
           icon: Scale,
         },
         { id: "securite", label: "Sécurité", icon: Shield },
-        { id: "menu", label: "Menu", icon: PanelLeft, isNew: true },
+        { id: "menu", label: "Menu", icon: PanelLeft },
       ],
     },
     {
