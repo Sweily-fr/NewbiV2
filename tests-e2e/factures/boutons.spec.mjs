@@ -508,7 +508,7 @@ test.describe("Factures (membre, lecture seule)", () => {
     titre: "Avoir existant",
     ouvrir: ouvrirAvoirExistant(F.avecAvoir, AVOIRS_FACTURES.existant),
     boutons: {
-      [`button ${jourLong(AVOIRS_FACTURES.existant.issueDate)}`]: { desactive: "lecture seule" },
+      [`button ${jourLongAvoir(AVOIRS_FACTURES.existant.issueDate)}`]: { desactive: "lecture seule" },
       "button Annuler": { navigation: LISTE },
       "button Suivant": { contenu: true },
       "combobox icône chevron-down": { desactive: "lecture seule" },

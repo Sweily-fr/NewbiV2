@@ -73,6 +73,7 @@ const MENU = (initiale, nom) => ({
       "Coordonnées bancaires",
       "Informations légales",
       "Sécurité",
+      "Menu",
       "Espaces",
       "Rôles",
       "Applications",

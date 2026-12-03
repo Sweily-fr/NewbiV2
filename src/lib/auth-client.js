@@ -119,6 +119,8 @@ export const authClient = createAuthClient({
             purchaseOrderAnnex: { type: "string" },
             showBankDetails: { type: "boolean" },
             beneficiaryNameType: { type: "string" },
+            // Noms du menu choisis par l'espace (JSON)
+            navigationLabels: { type: "string" },
             // Client position in PDF
             invoiceClientPositionRight: { type: "boolean" },
             quoteClientPositionRight: { type: "boolean" },
