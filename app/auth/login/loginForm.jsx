@@ -388,6 +388,19 @@ const LoginForm = () => {
 
         console.log("📝 [LOGIN] Message d'erreur extrait:", errorMessage);
 
+        // Origine refusée par Better Auth (403 « Invalid origin ») : ce
+        // n'est pas un mauvais mot de passe, ne pas le laisser croire.
+        if (
+          error?.error?.code === "INVALID_ORIGIN" ||
+          error?.code === "INVALID_ORIGIN" ||
+          (errorMessage && /invalid origin/i.test(errorMessage))
+        ) {
+          toast.error(
+            "Connexion refusée depuis cette adresse. Réessayez depuis www.newbi.fr.",
+          );
+          return;
+        }
+
         // Vérifier si c'est une erreur de limite de sessions
         if (
           errorMessage &&
