@@ -19,6 +19,7 @@ import {
   Bell,
   CheckCircle,
   CheckCheck,
+  Contact,
   XCircle,
   Receipt,
   CreditCard,
@@ -172,7 +173,32 @@ const notificationCategories = {
       },
     ],
   },
+  crm: {
+    label: "CRM clients",
+    icon: Contact,
+    description:
+      "Quand un autre membre modifie une fiche client (informations, note, assignation, blocage)",
+    notifications: [
+      {
+        key: "client_updated",
+        label: "Mes fiches clients",
+        description: "Fiches que vous avez créées ou qui vous sont assignées",
+        email: false,
+        push: true,
+      },
+      {
+        key: "client_updated_all",
+        label: "Toutes les fiches clients",
+        description: "Toutes les fiches clients de l'espace",
+        email: false,
+        push: false,
+      },
+    ],
+  },
 };
+
+// Dernière catégorie : pas de séparateur après elle
+const lastCategoryKey = Object.keys(notificationCategories).at(-1);
 
 export function NotificationsSection({ onClose }) {
   const router = useRouter();
@@ -1137,7 +1163,7 @@ export function NotificationsSection({ onClose }) {
                       </div>
 
                       {/* Séparateur entre catégories */}
-                      {categoryKey !== "team" && (
+                      {categoryKey !== lastCategoryKey && (
                         <Separator className="mt-10 bg-[#eeeff1] dark:bg-[#232323]" />
                       )}
                     </div>

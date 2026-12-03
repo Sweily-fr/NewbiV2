@@ -43,6 +43,8 @@ export const GET_NOTIFICATIONS = gql`
           importedInvoiceId
           quoteId
           importedQuoteId
+          clientId
+          clientName
         }
         read
         readAt
@@ -120,6 +122,8 @@ export const NOTIFICATION_RECEIVED_SUBSCRIPTION = gql`
         importedInvoiceId
         quoteId
         importedQuoteId
+        clientId
+        clientName
       }
       read
       readAt

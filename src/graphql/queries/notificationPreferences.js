@@ -54,6 +54,14 @@ export const GET_NOTIFICATION_PREFERENCES = gql`
         email
         push
       }
+      client_updated {
+        email
+        push
+      }
+      client_updated_all {
+        email
+        push
+      }
     }
   }
 `;
