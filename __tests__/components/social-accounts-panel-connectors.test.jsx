@@ -159,4 +159,40 @@ describe("paramètres : connexion des comptes par connecteur", () => {
       expect.objectContaining({ connector: "tiktok_business" }),
     );
   });
+
+  it("bouton i : avantages et limites de chaque connexion", async () => {
+    renderPanel();
+    await screen.findByText("Instagram via Facebook");
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Avantages et limites : Instagram via Facebook",
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "Musique et son tendance d'Instagram sur les Reels",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Le compte Instagram doit être relié à une Page Facebook que vous gérez",
+      ),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Avantages et limites : Instagram" }),
+    );
+    expect(
+      await screen.findByText(
+        "Pas de musique ni de son tendance sur les Reels",
+      ),
+    ).toBeTruthy();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Avantages et limites : TikTok Business",
+      }),
+    ).toBeTruthy();
+  });
 });
