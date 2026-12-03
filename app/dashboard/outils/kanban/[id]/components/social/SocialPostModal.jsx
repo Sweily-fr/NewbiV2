@@ -112,6 +112,12 @@ import { SocialPostFormatPicker } from "./SocialPostFormatPicker";
 import { SocialPostSoundSection } from "./SocialPostSoundPicker";
 import { TikTokDeclaration, TikTokOptions } from "./SocialPostTikTokOptions";
 import { useSocialPublishing } from "./SocialPostsProvider";
+import {
+  fetchAttachmentFiles,
+  getPostableAttachments,
+  taskDueDateToScheduleParts,
+  taskToPostContent,
+} from "@/src/utils/task-to-social-post";
 
 const DRAFT_KEY_PREFIX = "newbi:social-post-draft:";
 // Erreurs affichées dès la saisie (ce que l'utilisateur vient de faire) ;
@@ -925,7 +931,13 @@ function PostPreview({
  * « scheduled »). Les images partent dès qu'elles sont choisies ; la carte
  * du tableau est créée par l'API avec le post.
  */
-export function SocialPostModal({ open, onClose, post, restoreDraft }) {
+export function SocialPostModal({
+  open,
+  onClose,
+  post,
+  restoreDraft,
+  sourceTask,
+}) {
   const social = useSocialPublishing();
   const { status, boardId, workspaceId, columns, mutations } = social || {};
   const isEdit = !!post;
@@ -951,6 +963,11 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [columnId, setColumnId] = useState("");
+  // Tâche convertie en post (elle devient sa carte), gardée aussi pendant
+  // l'aller-retour de connexion d'un réseau
+  const [convertTaskId, setConvertTaskId] = useState(null);
+  // Pièces jointes de la tâche à reprendre, envoyées après l'initialisation
+  const [pendingAttachments, setPendingAttachments] = useState(null);
   const [tiktok, setTiktok] = useState(EMPTY_TIKTOK);
   const [tiktokInfo, setTiktokInfo] = useState(null);
   const [formats, setFormats] = useState(DEFAULT_FORMATS);
@@ -984,6 +1001,8 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
     setAttempted(false);
     setSubmitting(false);
     setTiktokInfo(null);
+    setPendingAttachments(null);
+    setConvertTaskId(null);
     if (post) {
       const parts = isoToParisParts(post.scheduledFor);
       setSelectedIds(
@@ -1024,11 +1043,28 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
       return;
     }
     const defaults = getDefaultScheduleParts();
-    const draft = restoreDraft ? readDraft(boardId) : null;
+    const draft = restoreDraft && !sourceTask ? readDraft(boardId) : null;
     const activeIds = new Set(
       accounts.filter((a) => a.status === "active").map((a) => a.id),
     );
-    if (draft) {
+    if (sourceTask) {
+      // Tâche convertie : son texte, son échéance et ses pièces jointes
+      const due = taskDueDateToScheduleParts(sourceTask.dueDate);
+      setConvertTaskId(String(sourceTask.id));
+      setSelectedIds(activeIds.size === 1 ? [...activeIds] : []);
+      setContent(taskToPostContent(sourceTask));
+      setMedia([]);
+      setWhenMode("schedule");
+      setDate(due?.date || defaults.date);
+      setTime(due?.time || defaults.time);
+      setColumnId("");
+      setTiktok(EMPTY_TIKTOK);
+      setFormats(DEFAULT_FORMATS);
+      setSounds(EMPTY_SOUNDS);
+      const attachments = getPostableAttachments(sourceTask);
+      if (attachments.length > 0) setPendingAttachments(attachments);
+    } else if (draft) {
+      setConvertTaskId(draft.taskId || null);
       setSelectedIds(
         (draft.accountIds || []).filter((id) => activeIds.has(id)),
       );
@@ -1063,7 +1099,7 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
     }
     // Comptes et colonnes lus à l'ouverture seulement
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, post?.id, restoreDraft, boardId]);
+  }, [open, post?.id, restoreDraft, boardId, sourceTask?.id]);
 
   // Aperçus locaux libérés à la fermeture
   useEffect(() => {
@@ -1327,6 +1363,7 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
   const saveDraft = useCallback(() => {
     if (isEdit) return;
     writeDraft(boardId, {
+      taskId: convertTaskId,
       accountIds: selectedIds,
       content,
       media: uploadedMedia.map(
@@ -1363,6 +1400,7 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
   }, [
     isEdit,
     boardId,
+    convertTaskId,
     selectedIds,
     content,
     uploadedMedia,
@@ -1610,6 +1648,27 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
     [addFiles, addVideo, canMix],
   );
 
+  // Pièces jointes de la tâche convertie : téléchargées puis envoyées comme
+  // si elles avaient été déposées (mêmes contrôles de format et de nombre)
+  const addDroppedFilesRef = useRef(addDroppedFiles);
+  addDroppedFilesRef.current = addDroppedFiles;
+  // (fenêtre fermée entre-temps : rien n'est envoyé)
+  useEffect(() => {
+    if (!open || !pendingAttachments) return;
+    setPendingAttachments(null);
+    fetchAttachmentFiles(pendingAttachments).then(({ files, failed }) => {
+      if (!openRef.current) return;
+      if (failed > 0) {
+        toast.error(
+          failed > 1
+            ? `${failed} pièces jointes n'ont pas pu être reprises : ajoutez-les à la main.`
+            : "Une pièce jointe n'a pas pu être reprise : ajoutez-la à la main.",
+        );
+      }
+      if (files.length > 0) addDroppedFilesRef.current(files);
+    });
+  }, [open, pendingAttachments]);
+
   const removeMedia = useCallback((key) => {
     const controller = videoUploadsRef.current.get(key);
     if (controller) {
@@ -1709,7 +1768,9 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
         });
       } else {
         const payload = await mutations.schedule({
-          columnId: columnId || undefined,
+          ...(convertTaskId
+            ? { taskId: convertTaskId }
+            : { columnId: columnId || undefined }),
           accountIds: selectedIds,
           content,
           mediaIds,
@@ -1810,12 +1871,18 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
       >
         <DialogHeader className="border-b px-5 py-4 pr-12 text-left">
           <DialogTitle className="text-base">
-            {isEdit ? "Modifier le post" : "Programmer un post"}
+            {isEdit
+              ? "Modifier le post"
+              : convertTaskId
+                ? "Programmer la tâche en post"
+                : "Programmer un post"}
           </DialogTitle>
           <DialogDescription className="text-xs">
             {isEdit
               ? "Les changements s'appliquent au post programmé et à sa carte."
-              : "Écrivez votre post, choisissez quand il part : il sera publié automatiquement."}
+              : convertTaskId
+                ? "Le texte et les pièces jointes de la tâche sont repris : ajustez-les, la tâche devient la carte du post."
+                : "Écrivez votre post, choisissez quand il part : il sera publié automatiquement."}
           </DialogDescription>
         </DialogHeader>
 
@@ -2143,7 +2210,7 @@ export function SocialPostModal({ open, onClose, post, restoreDraft }) {
               </section>
 
               {/* 6. Colonne */}
-              {!isEdit && sortedColumns.length > 0 && (
+              {!isEdit && !convertTaskId && sortedColumns.length > 0 && (
                 <section className="space-y-2">
                   <SectionTitle>Placer la carte dans</SectionTitle>
                   <Select value={columnId} onValueChange={setColumnId}>
