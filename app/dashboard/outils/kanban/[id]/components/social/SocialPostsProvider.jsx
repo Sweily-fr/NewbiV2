@@ -256,7 +256,7 @@ export function ScheduleSocialPostButton({ disabled, title }) {
 }
 
 /**
- * Bouton « Programmer en post » de la fenêtre d'une tâche : ouvre la
+ * Bouton « Convertir en post » de la fenêtre d'une tâche : ouvre la
  * fenêtre de programmation avec le titre, la description, l'échéance et
  * les pièces jointes de la tâche, qui devient la carte du post. Masqué si
  * la tâche a déjà un post ou si le rôle ne permet pas de programmer.
@@ -274,14 +274,14 @@ export function ConvertTaskToSocialPostButton({ task, className }) {
       size="sm"
       className={className}
       onClick={() => social.openComposer({ sourceTask: task })}
-      title="Programmer cette tâche sur les réseaux sociaux"
+      title="Convertir cette tâche en post réseaux sociaux"
     >
       <SocialNetworkIconStack
         platforms={["instagram", "tiktok", "linkedin"]}
         size={14}
         decorative
       />
-      Programmer en post
+      Convertir en post
     </Button>
   );
 }

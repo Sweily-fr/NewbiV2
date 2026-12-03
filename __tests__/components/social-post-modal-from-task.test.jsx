@@ -125,7 +125,7 @@ describe("fenêtre de programmation : tâche convertie en post", () => {
       );
     });
 
-    expect(screen.getByText("Programmer la tâche en post")).toBeTruthy();
+    expect(screen.getByText("Convertir la tâche en post")).toBeTruthy();
     expect(screen.getByLabelText("Texte").value).toBe(
       "Teaser collection\n\nNouvelle robe en boutique",
     );

@@ -1874,7 +1874,7 @@ export function SocialPostModal({
             {isEdit
               ? "Modifier le post"
               : convertTaskId
-                ? "Programmer la tâche en post"
+                ? "Convertir la tâche en post"
                 : "Programmer un post"}
           </DialogTitle>
           <DialogDescription className="text-xs">

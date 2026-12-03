@@ -506,7 +506,7 @@ export function TaskModal({
 
   // Hook pour l'upload d'images (uniquement en mode édition avec un taskId)
   const taskId = taskForm.id || taskForm._id;
-  // Tâche reprise par « Programmer en post » (texte, échéance, pièces jointes)
+  // Tâche reprise par « Convertir en post » (texte, échéance, pièces jointes)
   const socialSourceTask = useMemo(
     () =>
       taskId
