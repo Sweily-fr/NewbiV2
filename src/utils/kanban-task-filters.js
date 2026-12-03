@@ -23,10 +23,30 @@ export const UNASSIGNED_MEMBER_ID = "__unassigned__";
 export const NO_PRIORITY = "none";
 
 export const PRIORITY_FILTER_OPTIONS = [
-  { value: "high", label: "Urgent", color: "text-red-500" },
-  { value: "medium", label: "Moyen", color: "text-yellow-500" },
-  { value: "low", label: "Faible", color: "text-green-500" },
-  { value: NO_PRIORITY, label: "Aucune", color: "text-[#8D8D8D]" },
+  {
+    value: "high",
+    label: "Urgent",
+    color: "text-red-500",
+    fill: "fill-red-500",
+  },
+  {
+    value: "medium",
+    label: "Moyen",
+    color: "text-yellow-500",
+    fill: "fill-yellow-500",
+  },
+  {
+    value: "low",
+    label: "Faible",
+    color: "text-green-500",
+    fill: "fill-green-500",
+  },
+  {
+    value: NO_PRIORITY,
+    label: "Aucune",
+    color: "text-[#8D8D8D]",
+    fill: "fill-gray-400",
+  },
 ];
 
 export const DATE_FIELD_OPTIONS = [

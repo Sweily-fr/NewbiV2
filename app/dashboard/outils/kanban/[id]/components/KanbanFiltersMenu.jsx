@@ -182,7 +182,7 @@ export function KanbanFiltersMenu({
                 onSelect={keepOpen(() => onTogglePriority(option.value))}
                 className="cursor-pointer gap-2"
               >
-                <Flag className={cn("h-4 w-4", option.color)} />
+                <Flag className={cn("h-4 w-4", option.color, option.fill)} />
                 {option.label}
                 <CheckBox checked={filters.priorities.includes(option.value)} />
               </DropdownMenuItem>
