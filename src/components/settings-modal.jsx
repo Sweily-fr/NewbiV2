@@ -22,6 +22,7 @@ import {
   DollarSign,
   Wallet,
   HardDrive,
+  PanelLeft,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/src/components/ui/dialog";
 import {
@@ -51,6 +52,7 @@ import {
 } from "@/src/lib/validation";
 import PreferencesSection from "./settings/preferences-section";
 import GeneraleSection from "./settings/generale-section";
+import MenuSection from "./settings/menu-section";
 import CoordonneesBancairesSection from "./settings/coordonnees-bancaires-section";
 import InformationsLegalesSection from "./settings/informations-legales-section";
 import EspacesSection from "./settings/espaces-section";
@@ -555,6 +557,7 @@ export function SettingsModal({
         "coordonnees-bancaires",
         "informations-legales",
         "securite",
+        "menu",
       ].includes(activeTab) && !showOrgSettings
         ? "orgSettings"
         : ["facturation", "subscription"].includes(activeTab) && !showBilling
@@ -596,6 +599,8 @@ export function SettingsModal({
             canManageOrgSettings={canManageOrgSettings}
           />
         );
+      case "menu":
+        return <MenuSection canManageOrgSettings={canManageOrgSettings} />;
       case "coordonnees-bancaires":
         return (
           <CoordonneesBancairesSection
@@ -691,6 +696,7 @@ export function SettingsModal({
           icon: Scale,
         },
         { id: "securite", label: "Sécurité", icon: Shield },
+        { id: "menu", label: "Menu", icon: PanelLeft, isNew: true },
       ],
     },
     {

@@ -14,6 +14,7 @@ import {
   User,
   Wallet,
   HardDrive,
+  PanelLeft,
   ChevronRight,
 } from "lucide-react";
 
@@ -30,6 +31,7 @@ const iconMap = {
   Shield,
   Wallet,
   HardDrive,
+  PanelLeft,
 };
 
 export default function MobileSettingsNavigation({

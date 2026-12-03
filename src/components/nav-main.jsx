@@ -63,6 +63,15 @@ import {
 import { useCreationLinkClick } from "@/src/components/company-info-gate";
 import { createSearchMatcher } from "@/src/utils/search-text";
 
+const DEFAULT_GROUP_LABELS = {
+  ventes: "Ventes",
+  pilotage: "Pilotage",
+  clients: "Clients",
+  taches: "Tâches",
+  documents: "Documents",
+  communication: "Communication",
+};
+
 export function NavMain({
   items,
   navFinances = [],
@@ -77,7 +86,10 @@ export function NavMain({
   reconciliationCount = 0,
   // Espace gestionnaire : pas de section Tâches (kanban du dossier actif)
   showProjets = true,
+  // Noms des groupes choisis par l'espace (Paramètres > Espace de travail > Menu)
+  groupLabels: customGroupLabels,
 }) {
+  const groupLabels = { ...DEFAULT_GROUP_LABELS, ...customGroupLabels };
   const creationLinkClick = useCreationLinkClick();
   const pathname = usePathname();
   const { isActive, loading, subscription } = useSubscription();
@@ -271,14 +283,14 @@ export function NavMain({
           <SidebarMenuItem>
             <DropdownMenuTrigger asChild>
               <SidebarMenuButton
-                tooltip="Ventes"
+                tooltip={groupLabels.ventes}
                 suppressHover={isDropdownOpen("ventes")}
                 className={cn(
                   "bg-transparent w-full cursor-pointer focus-visible:ring-0",
                 )}
               >
                 <ShoppingCart />
-                <span>Ventes</span>
+                <span>{groupLabels.ventes}</span>
               </SidebarMenuButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -371,7 +383,7 @@ export function NavMain({
                 const hasSubAccess = !subItem.isPro || hasProAccess;
                 return (
                   <DropdownMenuItem
-                    key={subItem.title}
+                    key={subItem.url || subItem.title}
                     asChild={hasSubAccess}
                     disabled={!hasSubAccess}
                     className={cn(
@@ -422,7 +434,7 @@ export function NavMain({
             )}
           >
             <SidebarMenuButton
-              tooltip="Ventes"
+              tooltip={groupLabels.ventes}
               className={cn(
                 "bg-transparent w-full cursor-pointer hover:bg-transparent active:bg-transparent",
                 isVentesSubActive && "text-sidebar-foreground",
@@ -430,7 +442,7 @@ export function NavMain({
               onClick={() => setIsVentesOpen(!isVentesOpen)}
             >
               <ShoppingCart />
-              <span>Ventes</span>
+              <span>{groupLabels.ventes}</span>
             </SidebarMenuButton>
             <CollapsibleTrigger asChild>
               <button
@@ -453,7 +465,7 @@ export function NavMain({
                 const isSubItemActive = isNavItemActive(subItem.url, allUrls);
                 const hasSubAccess = !subItem.isPro || hasProAccess;
                 return (
-                  <SidebarMenuSubItem key={subItem.title}>
+                  <SidebarMenuSubItem key={subItem.url || subItem.title}>
                     <SidebarMenuSubButton
                       asChild={hasSubAccess}
                       isActive={isSubItemActive && hasSubAccess}
@@ -502,14 +514,14 @@ export function NavMain({
           <SidebarMenuItem>
             <DropdownMenuTrigger asChild>
               <SidebarMenuButton
-                tooltip="Clients"
+                tooltip={groupLabels.clients}
                 suppressHover={isDropdownOpen("clients")}
                 className={cn(
                   "bg-transparent w-full cursor-pointer focus-visible:ring-0",
                 )}
               >
                 <Users />
-                <span>Clients</span>
+                <span>{groupLabels.clients}</span>
               </SidebarMenuButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -541,7 +553,7 @@ export function NavMain({
                 const hasSubAccess = !subItem.isPro || hasProAccess;
                 return (
                   <DropdownMenuItem
-                    key={subItem.title}
+                    key={subItem.url || subItem.title}
                     asChild={hasSubAccess}
                     disabled={!hasSubAccess}
                     className={cn(
@@ -591,7 +603,7 @@ export function NavMain({
             )}
           >
             <SidebarMenuButton
-              tooltip="Clients"
+              tooltip={groupLabels.clients}
               className={cn(
                 "bg-transparent w-full cursor-pointer hover:bg-transparent active:bg-transparent",
                 isClientsSubActive && "text-sidebar-foreground",
@@ -599,7 +611,7 @@ export function NavMain({
               onClick={() => setIsClientsOpen(!isClientsOpen)}
             >
               <Users />
-              <span>Clients</span>
+              <span>{groupLabels.clients}</span>
             </SidebarMenuButton>
             <CollapsibleTrigger asChild>
               <button
@@ -622,7 +634,7 @@ export function NavMain({
                 const isSubItemActive = isNavItemActive(subItem.url, allUrls);
                 const hasSubAccess = !subItem.isPro || hasProAccess;
                 return (
-                  <SidebarMenuSubItem key={subItem.title}>
+                  <SidebarMenuSubItem key={subItem.url || subItem.title}>
                     <SidebarMenuSubButton
                       asChild={hasSubAccess}
                       isActive={isSubItemActive && hasSubAccess}
@@ -673,14 +685,14 @@ export function NavMain({
           <SidebarMenuItem>
             <DropdownMenuTrigger asChild>
               <SidebarMenuButton
-                tooltip="Tâches"
+                tooltip={groupLabels.taches}
                 suppressHover={isDropdownOpen("projets")}
                 className={cn(
                   "bg-transparent w-full cursor-pointer focus-visible:ring-0",
                 )}
               >
                 <FolderKanban />
-                <span>Tâches</span>
+                <span>{groupLabels.taches}</span>
               </SidebarMenuButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -781,7 +793,7 @@ export function NavMain({
         <SidebarMenuItem>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
-              tooltip="Tâches"
+              tooltip={groupLabels.taches}
               suppressHover={isDropdownOpen("projets-expanded")}
               className={cn(
                 "bg-transparent w-full cursor-pointer focus-visible:ring-0",
@@ -789,7 +801,7 @@ export function NavMain({
               )}
             >
               <FolderKanban />
-              <span>Tâches</span>
+              <span>{groupLabels.taches}</span>
               <ChevronRight className="ml-auto h-4 w-4" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -969,7 +981,7 @@ export function NavMain({
                         const hasSubAccess = !item.isPro || hasProAccess;
                         return (
                           <DropdownMenuItem
-                            key={item.title}
+                            key={item.url || item.title}
                             asChild={hasSubAccess}
                             disabled={!hasSubAccess}
                             className={cn(
@@ -1103,7 +1115,7 @@ export function NavMain({
                         );
                         const hasSubAccess = !item.isPro || hasProAccess;
                         return (
-                          <SidebarMenuSubItem key={item.title}>
+                          <SidebarMenuSubItem key={item.url || item.title}>
                             <SidebarMenuSubButton
                               asChild={hasSubAccess}
                               isActive={isSubItemActive && hasSubAccess}
@@ -1142,7 +1154,7 @@ export function NavMain({
                 const isSubItemActive = isNavItemActive(subItem.url, allUrls);
                 const hasSubAccess = !subItem.isPro || hasProAccess;
                 return (
-                  <SidebarMenuSubItem key={subItem.title}>
+                  <SidebarMenuSubItem key={subItem.url || subItem.title}>
                     <SidebarMenuSubButton
                       asChild={hasSubAccess}
                       isActive={isSubItemActive && hasSubAccess}
@@ -1227,7 +1239,7 @@ export function NavMain({
     // Gérer l'action spéciale pour ouvrir les notifications
     if (item.action === "openNotifications") {
       return (
-        <SidebarMenuItem key={item.title} className="relative">
+        <SidebarMenuItem key={item.url || item.title} className="relative">
           <SidebarMenuButton
             className="bg-transparent w-full cursor-pointer"
             tooltip={item.title}
@@ -1259,12 +1271,12 @@ export function NavMain({
       return undefined;
     };
 
-    const isTransactions = item.title === "Transactions";
+    const isTransactions = item.url === "/dashboard/outils/transactions";
     const showRecoBadge = isTransactions && reconciliationCount > 0;
 
     return (
       <SidebarMenuItem
-        key={item.title}
+        key={item.url || item.title}
         className={showRecoBadge ? "relative" : undefined}
       >
         <Link
@@ -1332,7 +1344,7 @@ export function NavMain({
           {/* Menu Finances (Transactions + Prévision) */}
           {visibleItems(navFinances).length > 0 &&
             renderCollapsibleMenu(
-              "Pilotage",
+              groupLabels.pilotage,
               Landmark,
               visibleItems(navFinances),
               isFinancesOpen,
@@ -1358,7 +1370,7 @@ export function NavMain({
             (canSee("/dashboard/outils/kanban")
               ? renderProjetsMenu()
               : renderSimpleItem({
-                  title: "Tâches",
+                  title: groupLabels.taches,
                   url: "/dashboard/outils/kanban",
                   icon: FolderKanban,
                 }))}
@@ -1371,7 +1383,7 @@ export function NavMain({
               return (
                 filteredNavDocuments.length > 0 &&
                 renderCollapsibleMenu(
-                  "Documents",
+                  groupLabels.documents,
                   FileText,
                   filteredNavDocuments,
                   isDocumentsOpen,
@@ -1385,7 +1397,7 @@ export function NavMain({
           {/* Menu Communication avec sous-menus */}
           {visibleItems(navCommunication).length > 0 &&
             renderCollapsibleMenu(
-              "Communication",
+              groupLabels.communication,
               MessageSquare,
               visibleItems(navCommunication),
               isCommunicationOpen,
