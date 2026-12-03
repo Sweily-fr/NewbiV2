@@ -32,7 +32,8 @@ export function FloatingTimer() {
   const [isOpen, setIsOpen] = useState(false);
   // Arrêter un minuteur : « Modifier » du kanban
   const { canDo, isReady: permissionsReady } = useMyPermissions();
-  const canEditKanban = !permissionsReady || canDo("kanban", "edit");
+  // Case « Démarrer et arrêter le timer » du rôle
+  const canUseTimer = !permissionsReady || canDo("kanban", "timer");
 
   // Récupérer les tâches avec timer actif
   const { data, loading } = useQuery(GET_ACTIVE_TIMERS, {
@@ -258,7 +259,7 @@ export function FloatingTimer() {
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Button>
-                      {canEditKanban && (
+                      {canUseTimer && (
                         <Button
                           variant="ghost"
                           size="icon"
