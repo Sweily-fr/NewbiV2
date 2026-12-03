@@ -3,6 +3,7 @@ import path from "path";
 import { getAllPosts, getCategories, getSectors } from "@/src/lib/blog";
 import { authorSlug } from "@/src/lib/blog-authors";
 import { SITE_URL } from "@/src/lib/site";
+import { PRICES_UPDATED_AT } from "@/src/lib/plans-display";
 
 /**
  * Sitemap dynamique pour www.newbi.fr
@@ -57,42 +58,57 @@ export default function sitemap() {
     : undefined;
 
   // Pages statiques : pas de lastModified inventé (Google ignore les dates
-  // qui changent à chaque build), sauf pour les listes qui bougent avec le blog.
+  // qui changent à chaque build), sauf pour les listes qui bougent avec le blog
+  // et pour les pages qui affichent les prix : elles portent la date fixe du
+  // dernier changement de grille (PRICES_UPDATED_AT), qui ne bouge pas au build.
+  const pricesUpdatedAt = new Date(PRICES_UPDATED_AT);
   const staticPages = [
-    { url: baseUrl, changeFrequency: "daily", priority: 1 },
+    {
+      url: baseUrl,
+      lastModified: pricesUpdatedAt,
+      changeFrequency: "daily",
+      priority: 1,
+    },
     ...listProductPages().map((p) => ({
       url: `${baseUrl}${p}`,
+      lastModified: pricesUpdatedAt,
       changeFrequency: "weekly",
       priority: 0.9,
     })),
     ...listStatutPages().map((p) => ({
       url: `${baseUrl}${p}`,
+      lastModified: pricesUpdatedAt,
       changeFrequency: "weekly",
       priority: 0.9,
     })),
     // Pages « Pour qui » par métier
     {
       url: `${baseUrl}/btp-artisans`,
+      lastModified: pricesUpdatedAt,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
       url: `${baseUrl}/professions-medicales`,
+      lastModified: pricesUpdatedAt,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
       url: `${baseUrl}/avocats`,
+      lastModified: pricesUpdatedAt,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
       url: `${baseUrl}/experts-comptables`,
+      lastModified: pricesUpdatedAt,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
       url: `${baseUrl}/photographes-creatifs`,
+      lastModified: pricesUpdatedAt,
       changeFrequency: "weekly",
       priority: 0.9,
     },
@@ -133,6 +149,7 @@ export default function sitemap() {
     },
     {
       url: `${baseUrl}/logiciel-facturation-gratuit`,
+      lastModified: pricesUpdatedAt,
       changeFrequency: "monthly",
       priority: 0.9,
     },
@@ -148,8 +165,18 @@ export default function sitemap() {
       changeFrequency: "daily",
       priority: 0.8,
     },
-    { url: `${baseUrl}/tarifs`, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${baseUrl}/faq`, changeFrequency: "monthly", priority: 0.6 },
+    {
+      url: `${baseUrl}/tarifs`,
+      lastModified: pricesUpdatedAt,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/faq`,
+      lastModified: pricesUpdatedAt,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
     {
       url: `${baseUrl}/qui-sommes-nous`,
       changeFrequency: "monthly",

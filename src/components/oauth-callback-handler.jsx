@@ -9,7 +9,12 @@ import {
 } from "@/src/utils/social-post-rules";
 
 // Retour de la connexion d'un réseau social (API /social-connect/callback)
-const SOCIAL_PARAMS = ["social_connected", "social_error", "social_platform"];
+const SOCIAL_PARAMS = [
+  "social_connected",
+  "social_error",
+  "social_platform",
+  "social_workspace",
+];
 
 /**
  * Composant pour gérer les callbacks OAuth (SuperPDP, etc.)
@@ -30,6 +35,7 @@ export function OAuthCallbackHandler({ onOpenSettings, onSetSettingsTab }) {
           getSocialConnectErrorMessage(
             socialError,
             searchParams.get("social_platform"),
+            searchParams.get("social_workspace"),
           ),
         );
       }

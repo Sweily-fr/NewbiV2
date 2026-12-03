@@ -413,7 +413,12 @@ describe("connexion des comptes", () => {
       "La connexion à X a échoué. Réessayez.",
     );
     expect(getSocialConnectErrorMessage("account_in_use", "instagram")).toBe(
-      "Ce compte Instagram est déjà connecté à un autre espace Newbi. Déconnectez-le de cet espace d'abord.",
+      "Ce compte Instagram est déjà connecté à un autre espace Newbi. Demandez à la personne qui l'a connecté de l'en déconnecter.",
+    );
+    expect(
+      getSocialConnectErrorMessage("account_in_use", "instagram", "Agence X"),
+    ).toBe(
+      "Ce compte Instagram est déjà connecté à l'espace « Agence X ». Déconnectez-le de cet espace d'abord.",
     );
     expect(getSocialConnectErrorMessage("cancelled", "linkedin")).toBe(
       "Connexion à LinkedIn annulée.",

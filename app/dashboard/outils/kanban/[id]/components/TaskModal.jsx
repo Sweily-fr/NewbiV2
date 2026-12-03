@@ -97,6 +97,7 @@ import { useSession } from "@/src/lib/auth-client";
 import { TaskModalHeader } from "./task-modal/TaskModalHeader";
 import { LinkedTasksField } from "./task-modal/LinkedTasksField";
 import { SocialPostSection } from "./social/SocialPostSection";
+import { ConvertTaskToSocialPostButton } from "./social/SocialPostsProvider";
 import { computeAutoSaveSignature } from "../hooks/taskFormSignature";
 
 /**
@@ -505,6 +506,26 @@ export function TaskModal({
 
   // Hook pour l'upload d'images (uniquement en mode édition avec un taskId)
   const taskId = taskForm.id || taskForm._id;
+  // Tâche reprise par « Convertir en post » (texte, échéance, pièces jointes)
+  const socialSourceTask = useMemo(
+    () =>
+      taskId
+        ? {
+            id: taskId,
+            title: taskForm.title,
+            description: taskForm.description,
+            dueDate: taskForm.dueDate,
+            images: taskForm.images,
+          }
+        : null,
+    [
+      taskId,
+      taskForm.title,
+      taskForm.description,
+      taskForm.dueDate,
+      taskForm.images,
+    ],
+  );
   const boardId = board?.id;
   const {
     isUploading: isUploadingImage,
@@ -1822,6 +1843,7 @@ export function TaskModal({
                         taskId={taskId}
                         dueDate={taskForm.dueDate}
                       />
+                      <ConvertTaskToSocialPostButton task={socialSourceTask} />
                     </div>
                   )}
 
@@ -2773,6 +2795,7 @@ export function TaskModal({
                         taskId={taskId}
                         dueDate={taskForm.dueDate}
                       />
+                      <ConvertTaskToSocialPostButton task={socialSourceTask} />
                     </div>
                   )}
 
