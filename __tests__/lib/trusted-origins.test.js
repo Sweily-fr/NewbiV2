@@ -103,3 +103,33 @@ describe("Proxy d'autorisation de l'application mobile", () => {
     expect(isAllowedAuthorizationURL(url)).toBe(false);
   });
 });
+
+describe("Déploiements de prévisualisation Vercel", () => {
+  const PREVIEW_VERCEL = {
+    ...PREVIEW,
+    VERCEL_URL: "newbi-v2-abc123-equipe.vercel.app",
+    VERCEL_BRANCH_URL: "newbi-v2-git-ma-branche-equipe.vercel.app",
+  };
+
+  it("l'adresse du déploiement et celle de la branche sont de confiance", () => {
+    const origines = buildTrustedOrigins(requete(), PREVIEW_VERCEL);
+    expect(origines).toContain("https://newbi-v2-abc123-equipe.vercel.app");
+    expect(origines).toContain(
+      "https://newbi-v2-git-ma-branche-equipe.vercel.app",
+    );
+  });
+
+  it("jamais en production, même si VERCEL_URL est définie", () => {
+    const origines = buildTrustedOrigins(requete(), {
+      ...PROD,
+      VERCEL_URL: "newbi-v2-abc123-equipe.vercel.app",
+    });
+    expect(origines).not.toContain("https://newbi-v2-abc123-equipe.vercel.app");
+  });
+
+  it("aucune autre preview n'est acceptée", () => {
+    expect(buildTrustedOrigins(requete(), PREVIEW_VERCEL)).not.toContain(
+      "https://autre-projet.vercel.app",
+    );
+  });
+});
