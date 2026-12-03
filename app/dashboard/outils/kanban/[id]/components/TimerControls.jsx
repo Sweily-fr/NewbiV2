@@ -34,9 +34,10 @@ import { useMyPermissions } from "@/src/hooks/useMyPermissions";
  */
 export function TimerControls({ taskId, timeTracking, onTimerUpdate }) {
   const { workspaceId } = useWorkspace();
-  // Case « Modifier le temps à la main » du rôle : sans elle, le membre
-  // démarre et arrête le timer mais n'ajoute pas de temps ni ne le remet à zéro
+  // Cases du timer dans le rôle (page Kanban) : « Démarrer et arrêter le
+  // timer » et « Modifier le temps à la main » (ajout, remise à zéro)
   const { isReady, canDo } = useMyPermissions();
+  const canUseTimer = isReady && canDo("kanban", "timer");
   const canEditTime = isReady && canDo("kanban", "editTime");
   const [currentTime, setCurrentTime] = useState(0);
   const [hourlyRate, setHourlyRate] = useState("");
@@ -216,22 +217,24 @@ export function TimerControls({ taskId, timeTracking, onTimerUpdate }) {
           <span className="flex-1 text-sm font-mono tabular-nums text-foreground/80">
             {formatTime(currentTime)}
           </span>
-          <button
-            onClick={handleStartStop}
-            disabled={starting || stopping}
-            className={`h-7 w-7 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
-              isRunning
-                ? "bg-red-500 hover:bg-red-600"
-                : "bg-[#5A50FF] hover:bg-[#4a42d4]"
-            }`}
-            title={isRunning ? "Arrêter" : "Démarrer"}
-          >
-            {isRunning ? (
-              <Square className="h-3 w-3 fill-white text-white" />
-            ) : (
-              <Play className="h-3 w-3 fill-white text-white ml-0.5" />
-            )}
-          </button>
+          {canUseTimer && (
+            <button
+              onClick={handleStartStop}
+              disabled={starting || stopping}
+              className={`h-7 w-7 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
+                isRunning
+                  ? "bg-red-500 hover:bg-red-600"
+                  : "bg-[#5A50FF] hover:bg-[#4a42d4]"
+              }`}
+              title={isRunning ? "Arrêter" : "Démarrer"}
+            >
+              {isRunning ? (
+                <Square className="h-3 w-3 fill-white text-white" />
+              ) : (
+                <Play className="h-3 w-3 fill-white text-white ml-0.5" />
+              )}
+            </button>
+          )}
         </div>
       </div>
 

@@ -27,10 +27,11 @@ export function LocalTimerControls({ timeTracking, onTimeTrackingChange }) {
   const [manualInput, setManualInput] = useState("");
   const [showManual, setShowManual] = useState(false);
   const startTimeRef = useRef(null);
-  // Case « Modifier le temps à la main » du rôle : sans elle, le temps compté
-  // avant la création n'est pas enregistré (l'API le remet à zéro), le timer
-  // se lance une fois la tâche créée
+  // Cases du timer dans le rôle (page Kanban). Sans « Modifier le temps à la
+  // main », le temps compté avant la création n'est pas enregistré (l'API le
+  // remet à zéro) : le timer se lance une fois la tâche créée
   const { isReady, canDo } = useMyPermissions();
+  const canUseTimer = isReady && canDo("kanban", "timer");
   const canEditTime = isReady && canDo("kanban", "editTime");
 
   // Synchroniser avec les props initiales
@@ -176,33 +177,37 @@ export function LocalTimerControls({ timeTracking, onTimeTrackingChange }) {
 
       {/* Timer principal */}
       {!canEditTime ? (
-        <p className="px-4 pb-3 text-xs text-muted-foreground">
-          Le timer se lance une fois la tâche créée.
-        </p>
+        canUseTimer && (
+          <p className="px-4 pb-3 text-xs text-muted-foreground">
+            Le timer se lance une fois la tâche créée.
+          </p>
+        )
       ) : (
         <>
-          <div className="px-4 pb-3">
-            <div className="flex items-center gap-2 h-10 rounded-lg border border-border bg-background px-3">
-              <span className="flex-1 text-sm font-mono tabular-nums text-foreground/80">
-                {formatTime(currentTime)}
-              </span>
-              <button
-                onClick={handleStartStop}
-                className={`h-7 w-7 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
-                  isRunning
-                    ? "bg-red-500 hover:bg-red-600"
-                    : "bg-[#5A50FF] hover:bg-[#4a42d4]"
-                }`}
-                title={isRunning ? "Arrêter" : "Démarrer"}
-              >
-                {isRunning ? (
-                  <Square className="h-3 w-3 fill-white text-white" />
-                ) : (
-                  <Play className="h-3 w-3 fill-white text-white ml-0.5" />
-                )}
-              </button>
+          {canUseTimer && (
+            <div className="px-4 pb-3">
+              <div className="flex items-center gap-2 h-10 rounded-lg border border-border bg-background px-3">
+                <span className="flex-1 text-sm font-mono tabular-nums text-foreground/80">
+                  {formatTime(currentTime)}
+                </span>
+                <button
+                  onClick={handleStartStop}
+                  className={`h-7 w-7 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
+                    isRunning
+                      ? "bg-red-500 hover:bg-red-600"
+                      : "bg-[#5A50FF] hover:bg-[#4a42d4]"
+                  }`}
+                  title={isRunning ? "Arrêter" : "Démarrer"}
+                >
+                  {isRunning ? (
+                    <Square className="h-3 w-3 fill-white text-white" />
+                  ) : (
+                    <Play className="h-3 w-3 fill-white text-white ml-0.5" />
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Séparateur */}
           <div className="border-t border-border/40" />
