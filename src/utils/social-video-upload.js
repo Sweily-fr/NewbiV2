@@ -154,6 +154,38 @@ export async function uploadSocialVideo(
   onMedia?.(media);
 
   // 4. Suivi de la préparation
+  return waitForSocialVideo(media, api, {
+    signal,
+    onMedia,
+    sleep,
+    now,
+    pollIntervalMs,
+    maxWaitMs,
+  });
+}
+
+/**
+ * Attend la préparation d'une vidéo déjà reçue par le serveur (envoi
+ * assemblé, ou pièce jointe d'une tâche reprise par l'API).
+ * @param {object} media média « processing » (ou déjà « ready »)
+ * @param {{ fetchMedia: (input: { mediaId: string, signal?: AbortSignal }) => Promise<object|null> }} api
+ * @returns {Promise<object>} le média prêt (status "ready")
+ */
+export async function waitForSocialVideo(
+  initial,
+  api,
+  {
+    signal,
+    onMedia,
+    sleep = wait,
+    now = () => Date.now(),
+    pollIntervalMs = VIDEO_POLL_INTERVAL_MS,
+    maxWaitMs = MAX_PREPARATION_WAIT_MS,
+  } = {},
+) {
+  let media = initial;
+  const mediaId = media?.id;
+  if (!mediaId) throw new SocialVideoError(VIDEO_UPLOAD_FAILED_MESSAGE);
   const startedAt = now();
   let pollErrors = 0;
   while (media.status !== "ready") {

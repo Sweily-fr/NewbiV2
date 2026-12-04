@@ -117,8 +117,8 @@ import { SocialPostSoundSection } from "./SocialPostSoundPicker";
 import { TikTokDeclaration, TikTokOptions } from "./SocialPostTikTokOptions";
 import { useSocialPublishing } from "./SocialPostsProvider";
 import {
-  fetchAttachmentFiles,
   getPostableAttachments,
+  isVideoAttachment,
   taskDueDateToScheduleParts,
   taskToPostContent,
 } from "@/src/utils/task-to-social-post";
@@ -1157,7 +1157,9 @@ export function SocialPostModal({
       setFormats(DEFAULT_FORMATS);
       setSounds(EMPTY_SOUNDS);
       const attachments = getPostableAttachments(sourceTask);
-      if (attachments.length > 0) setPendingAttachments(attachments);
+      if (attachments.length > 0) {
+        setPendingAttachments({ taskId: String(sourceTask.id), attachments });
+      }
     } else if (draft) {
       setConvertTaskId(draft.taskId || null);
       setSelectedIds(
@@ -1754,25 +1756,116 @@ export function SocialPostModal({
     [addFiles, addVideo, canMix],
   );
 
-  // Pièces jointes de la tâche convertie : téléchargées puis envoyées comme
-  // si elles avaient été déposées (mêmes contrôles de format et de nombre)
-  const addDroppedFilesRef = useRef(addDroppedFiles);
-  addDroppedFilesRef.current = addDroppedFiles;
-  // (fenêtre fermée entre-temps : rien n'est envoyé)
+  // Pièces jointes de la tâche convertie : reprises par l'API (lues dans
+  // le bucket des tâches, que le navigateur ne peut pas télécharger), avec
+  // les règles d'un dépôt : une vidéo seule ou des photos (carrousel
+  // Instagram : les deux), nombre maximum du réseau
+  const importAttachments = useCallback(
+    ({ taskId, attachments }) => {
+      const images = attachments.filter((a) => !isVideoAttachment(a));
+      const videos = attachments.filter(isVideoAttachment);
+      let chosen;
+      if (canMix) {
+        chosen = [...images, ...videos];
+      } else if (images.length === 0) {
+        if (videos.length > 1) {
+          toast.info(
+            "Une seule vidéo par post : seule la première a été reprise.",
+          );
+        }
+        chosen = videos.slice(0, 1);
+      } else {
+        if (videos.length > 0) {
+          toast.info(
+            "Seul Instagram mélange photos et vidéos dans un même post : les vidéos de la tâche n'ont pas été reprises.",
+          );
+        }
+        chosen = images;
+      }
+      if (chosen.length > maxImages.max) {
+        toast.info(
+          `Seules les ${maxImages.max} premières pièces jointes ont été reprises.`,
+        );
+        chosen = chosen.slice(0, maxImages.max);
+      }
+      if (chosen.length === 0) return;
+
+      const items = chosen.map((attachment) => ({
+        attachment,
+        key: newLocalKey(),
+        video: isVideoAttachment(attachment),
+      }));
+      setMedia((prev) => [
+        ...prev,
+        ...items.map(({ key, video }) =>
+          video
+            ? { key, kind: "video", status: "processing", progress: null }
+            : { key, uploading: true },
+        ),
+      ]);
+
+      let failed = 0;
+      let lastError = null;
+      Promise.all(
+        items.map(async ({ attachment, key, video }) => {
+          const controller = new AbortController();
+          videoUploadsRef.current.set(key, controller);
+          const patch = (changes) =>
+            setMedia((prev) =>
+              prev.map((m) => (m.key === key ? { ...m, ...changes } : m)),
+            );
+          try {
+            const ready = await mutations.importTaskAttachment(
+              taskId,
+              attachment.id,
+              {
+                signal: controller.signal,
+                onMedia: video
+                  ? (current) => patch(mediaFields(current))
+                  : undefined,
+              },
+            );
+            patch(
+              video
+                ? { ...mediaFields(ready), kind: "video", status: "ready" }
+                : {
+                    id: ready.id,
+                    url: ready.url,
+                    width: ready.width,
+                    height: ready.height,
+                    uploading: false,
+                  },
+            );
+          } catch (error) {
+            if (isAbortError(error) || controller.signal.aborted) return;
+            setMedia((prev) => prev.filter((m) => m.key !== key));
+            failed += 1;
+            lastError = error;
+          } finally {
+            if (videoUploadsRef.current.get(key) === controller) {
+              videoUploadsRef.current.delete(key);
+            }
+          }
+        }),
+      ).then(() => {
+        if (failed === 0 || !openRef.current) return;
+        const fallback =
+          failed > 1
+            ? `${failed} pièces jointes n'ont pas pu être reprises : ajoutez-les à la main.`
+            : "Une pièce jointe n'a pas pu être reprise : ajoutez-la à la main.";
+        toast.error(
+          failed > 1 ? fallback : getApiErrorMessage(lastError, fallback),
+        );
+      });
+    },
+    [canMix, maxImages.max, mutations],
+  );
+  const importAttachmentsRef = useRef(importAttachments);
+  importAttachmentsRef.current = importAttachments;
   useEffect(() => {
     if (!open || !pendingAttachments) return;
     setPendingAttachments(null);
-    fetchAttachmentFiles(pendingAttachments).then(({ files, failed }) => {
-      if (!openRef.current) return;
-      if (failed > 0) {
-        toast.error(
-          failed > 1
-            ? `${failed} pièces jointes n'ont pas pu être reprises : ajoutez-les à la main.`
-            : "Une pièce jointe n'a pas pu être reprise : ajoutez-la à la main.",
-        );
-      }
-      if (files.length > 0) addDroppedFilesRef.current(files);
-    });
+    importAttachmentsRef.current(pendingAttachments);
   }, [open, pendingAttachments]);
 
   const removeMedia = useCallback((key) => {

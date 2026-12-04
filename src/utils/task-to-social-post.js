@@ -1,6 +1,7 @@
 /**
  * Conversion d'une tâche de gestion de projet en post réseaux sociaux :
- * texte, date et pièces jointes repris dans la fenêtre de programmation.
+ * texte, date et pièces jointes repris dans la fenêtre de programmation
+ * (les pièces jointes sont lues par l'API : importTaskAttachmentAsSocialMedia).
  */
 import {
   ACCEPTED_IMAGE_TYPES,
@@ -52,38 +53,24 @@ export function taskDueDateToScheduleParts(dueDate, now = new Date()) {
   return parts?.date && parts?.time ? parts : null;
 }
 
-/** Pièce jointe reprise dans le post : photo acceptée ou vidéo. */
+/** Pièce jointe vidéo (type annoncé ou extension). */
+export function isVideoAttachment(attachment) {
+  const type = String(attachment?.contentType || "").toLowerCase();
+  return isVideoFile({ type, name: attachment?.fileName });
+}
+
+/**
+ * Pièce jointe reprise dans le post (par l'API, avec son identifiant) :
+ * photo acceptée ou vidéo.
+ */
 export function isPostableAttachment(attachment) {
-  if (!attachment?.url) return false;
+  if (!attachment?.id) return false;
   const type = String(attachment.contentType || "").toLowerCase();
   if (ACCEPTED_IMAGE_TYPES.includes(type)) return true;
-  return isVideoFile({ type, name: attachment.fileName });
+  return isVideoAttachment(attachment);
 }
 
 /** Pièces jointes de la tâche à reprendre (photos et vidéos). */
 export function getPostableAttachments(task) {
   return (task?.images || []).filter(isPostableAttachment);
-}
-
-/**
- * Télécharge les pièces jointes pour les envoyer comme médias du post.
- * Renvoie les fichiers obtenus et le nombre d'échecs.
- */
-export async function fetchAttachmentFiles(attachments, fetchImpl = fetch) {
-  const results = await Promise.all(
-    attachments.map(async (attachment, index) => {
-      try {
-        const response = await fetchImpl(attachment.url);
-        if (!response.ok) return null;
-        const blob = await response.blob();
-        const type = attachment.contentType || blob.type || "";
-        const name = attachment.fileName || `piece-jointe-${index + 1}`;
-        return new File([blob], name, { type });
-      } catch {
-        return null;
-      }
-    }),
-  );
-  const files = results.filter(Boolean);
-  return { files, failed: results.length - files.length };
 }
