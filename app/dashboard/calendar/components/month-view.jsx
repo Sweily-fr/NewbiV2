@@ -41,6 +41,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover";
+import { AvailabilityDayDots } from "./availability-overlay";
 
 // Haut du premier élément d'une case, sous son numéro (py-1 + numéro de
 // 28 px) : corrigé par la mesure de la case de référence
@@ -66,6 +67,7 @@ export const MonthView = React.memo(function MonthView({
   selectedDay = null,
   onDaySelect,
   canCreate = true,
+  availability = null,
 }) {
   const days = useMemo(() => {
     const monthStart = startOfMonth(currentDate);
@@ -257,6 +259,13 @@ export const MonthView = React.memo(function MonthView({
                           >
                             {frenchHolidayName(day)}
                           </span>
+                        )}
+                        {/* Membres choisis indisponibles ce jour-là */}
+                        {availability?.length > 0 && (
+                          <AvailabilityDayDots
+                            day={day}
+                            availability={availability}
+                          />
                         )}
                       </div>
                       <div

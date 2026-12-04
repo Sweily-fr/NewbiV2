@@ -1409,7 +1409,11 @@ export function getSocialConnectErrorMessage(code, platform, workspaceName) {
     case "cancelled":
       return `Connexion à ${label} annulée.`;
     case "no_facebook_pages":
-      return "Aucune page Facebook n'a été choisie. Recommencez en cochant la page à utiliser.";
+      return "Aucune page Facebook n'a été choisie. Recommencez en cochant la page à utiliser. Si elle n'apparaît pas, demandez un accès complet à la page dans son portefeuille business Meta.";
+    case "no_facebook_publish_rights":
+      return "Votre profil Facebook ne peut pas publier sur la page choisie. Demandez un accès complet à la page, puis recommencez.";
+    case "facebook_permissions_declined":
+      return "Une autorisation Facebook a été décochée. Recommencez en laissant toutes les autorisations actives.";
     case "payment_required":
     case "PAYMENT_REQUIRED":
       return "Connexion momentanément indisponible, contactez le support Newbi.";
