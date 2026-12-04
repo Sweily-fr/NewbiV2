@@ -1,7 +1,13 @@
 "use client";
 
 import { memo } from "react";
-import { Check, CircleAlert, UserRound, Users } from "lucide-react";
+import {
+  CalendarOff,
+  Check,
+  CircleAlert,
+  UserRound,
+  Users,
+} from "lucide-react";
 
 import { SortIcon as ListFilterIcon } from "@/src/components/icons";
 import { Button } from "@/src/components/ui/button";
@@ -235,7 +241,9 @@ const firstName = (name) =>
  * - Vues toutes prêtes (Essentiel par défaut, Trésorerie, Commercial,
  *   Projets, Tout) ;
  * - une case par source avec son total sur la période et ses retards ;
- * - « Tâches de » : tout le monde, moi ou un membre (espaces à plusieurs).
+ * - « Tâches de » : tout le monde, moi ou un membre (espaces à plusieurs) ;
+ * - « Indisponibilités de » : membres dont les créneaux pris (calendrier
+ *   Newbi et agendas connectés) s'affichent sur la grille.
  * Le bouton reste discret sur la vue Essentiel ; ailleurs il passe en
  * couleur et affiche la vue (ou « Personnalisé ») et la personne choisie.
  */
@@ -256,11 +264,17 @@ export const CalendarFiltersButton = memo(function CalendarFiltersButton({
   currentUserId = null,
   taskAssignee = "all",
   onTaskAssigneeChange,
+  availabilityMembers = [],
+  availabilityColors = {},
+  onAvailabilityChange,
 }) {
   const allowed = LINKED_KINDS.filter((kind) => kinds.includes(kind));
-  // Aucune autre page visible (rôle, ou API sans la requête) : rien à
-  // filtrer, pas de bouton
-  if (!loading && allowed.length === 0) return null;
+  // Indisponibilités : seulement à plusieurs (seul, ses agendas connectés
+  // s'affichent déjà comme événements)
+  const canShowAvailability = !!onAvailabilityChange && members.length > 1;
+  // Aucune autre page visible (rôle, ou API sans la requête) et personne
+  // d'autre dans l'espace : rien à filtrer, pas de bouton
+  if (!loading && allowed.length === 0 && !canShowAvailability) return null;
 
   const availableKeys = [
     EVENTS_SOURCE,
@@ -285,11 +299,34 @@ export const CalendarFiltersButton = memo(function CalendarFiltersButton({
       : `Tâches de ${firstName(assignee.name)}`
     : null;
 
-  const isDefault = view === DEFAULT_VIEW && !assignee;
+  const shownAvailability = canShowAvailability
+    ? members.filter((member) => availabilityMembers.includes(member.id))
+    : [];
+  const availabilityLabel =
+    shownAvailability.length === 1
+      ? `Dispo. de ${
+          shownAvailability[0].id === currentUserId
+            ? "moi"
+            : firstName(shownAvailability[0].name)
+        }`
+      : shownAvailability.length > 1
+        ? `Dispo. de ${shownAvailability.length} membres`
+        : null;
+
+  const isDefault =
+    view === DEFAULT_VIEW && !assignee && shownAvailability.length === 0;
   const buttonLabel =
-    [view === DEFAULT_VIEW ? null : viewLabel, assigneeLabel]
+    [view === DEFAULT_VIEW ? null : viewLabel, assigneeLabel, availabilityLabel]
       .filter(Boolean)
       .join(" · ") || "Filtres";
+  const toggleAvailability = (memberId) =>
+    onAvailabilityChange(
+      availabilityMembers.includes(memberId)
+        ? availabilityMembers.filter((id) => id !== memberId)
+        : [...availabilityMembers, memberId],
+    );
+  const allAvailabilityShown =
+    canShowAvailability && shownAvailability.length === members.length;
   // Moi d'abord, puis les autres membres par ordre alphabétique
   const otherMembers = members
     .filter((member) => member.id !== currentUserId)
@@ -417,6 +454,54 @@ export const CalendarFiltersButton = memo(function CalendarFiltersButton({
                 <UserAvatar src={member.image} name={member.name} size="xxs" />
                 <span className="min-w-0 flex-1 truncate">{member.name}</span>
               </ChoiceRow>
+            ))}
+          </>
+        )}
+
+        {canShowAvailability && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+              Indisponibilités de
+            </DropdownMenuLabel>
+            <FilterRow
+              checked={allAvailabilityShown}
+              onToggle={() =>
+                onAvailabilityChange(
+                  allAvailabilityShown
+                    ? []
+                    : members.map((member) => member.id),
+                )
+              }
+              title="Créneaux pris de chacun, d'après le calendrier Newbi et ses agendas connectés (sans le détail des événements)"
+            >
+              <CalendarOff
+                className="text-muted-foreground size-4"
+                aria-hidden="true"
+              />
+              <span className="flex-1">Toute l&apos;équipe</span>
+            </FilterRow>
+            {[
+              ...members.filter((member) => member.id === currentUserId),
+              ...otherMembers,
+            ].map((member) => (
+              <FilterRow
+                key={member.id}
+                checked={availabilityMembers.includes(member.id)}
+                onToggle={() => toggleAvailability(member.id)}
+              >
+                <span
+                  className="inline-block size-2.5 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor: availabilityColors[member.id] || "#94a3b8",
+                  }}
+                  aria-hidden="true"
+                />
+                <UserAvatar src={member.image} name={member.name} size="xxs" />
+                <span className="min-w-0 flex-1 truncate">
+                  {member.id === currentUserId ? "Moi" : member.name}
+                </span>
+              </FilterRow>
             ))}
           </>
         )}
