@@ -33,6 +33,7 @@ test.describe("Paramètres : la fenêtre et ses onglets", () => {
       ["Coordonnées bancaires", "Coordonnées bancaires"],
       ["Informations légales", "Informations légales"],
       ["Sécurité", "Sécurité"],
+      ["Menu", "Menu"],
       ["Espaces", "Gestion des espaces"],
       ["Rôles", "Rôles"],
       ["Applications", /Applications/],

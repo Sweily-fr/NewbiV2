@@ -75,6 +75,8 @@ import { useOrganizationInvitations } from "@/src/hooks/useOrganizationInvitatio
 import { EmailVerificationBadge } from "@/src/components/email-verification-badge";
 import { useActivityNotifications } from "@/src/hooks/useActivityNotifications";
 import { useReconciliationCount } from "@/src/hooks/useReconciliation";
+import { useNavigationLabels } from "@/src/hooks/useNavigationLabels";
+import { applyNavigationLabels } from "@/src/lib/navigation-labels";
 
 const data = {
   teams: [
@@ -511,6 +513,36 @@ export function AppSidebar({
   const { unreadCount: activityUnreadCount } = useActivityNotifications();
   const reconciliationCount = useReconciliationCount();
 
+  // Noms du menu choisis par l'espace (Paramètres > Espace de travail > Menu)
+  const { labels: navigationLabels, label: navigationLabel } =
+    useNavigationLabels();
+  const nav = React.useMemo(
+    () => ({
+      main: applyNavigationLabels(data.navMain, navigationLabels),
+      finances: applyNavigationLabels(data.navFinances, navigationLabels),
+      ventes: applyNavigationLabels(data.navVentes, navigationLabels),
+      clients: applyNavigationLabels(data.navClients, navigationLabels),
+      afterVentes: applyNavigationLabels(data.navAfterVentes, navigationLabels),
+      documents: applyNavigationLabels(data.navDocuments, navigationLabels),
+      communication: applyNavigationLabels(
+        data.navCommunication,
+        navigationLabels,
+      ),
+    }),
+    [navigationLabels],
+  );
+  const groupLabels = React.useMemo(
+    () => ({
+      ventes: navigationLabel("group:ventes"),
+      pilotage: navigationLabel("group:pilotage"),
+      clients: navigationLabel("group:clients"),
+      taches: navigationLabel("group:taches"),
+      documents: navigationLabel("group:documents"),
+      communication: navigationLabel("group:communication"),
+    }),
+    [navigationLabel],
+  );
+
   // Vérifier si l'organisation est un cabinet comptable
   const { isAccountingFirm, loading: orgTypeLoading } = useOrganizationType();
 
@@ -712,14 +744,15 @@ export function AppSidebar({
             ) : (
               // Vue Entreprise : afficher la navigation standard
               <NavMain
-                items={data.navMain}
-                navFinances={data.navFinances}
-                navVentes={data.navVentes}
-                navClients={data.navClients}
-                navAfterVentes={data.navAfterVentes}
+                items={nav.main}
+                navFinances={nav.finances}
+                navVentes={nav.ventes}
+                navClients={nav.clients}
+                navAfterVentes={nav.afterVentes}
                 navProjets={data.navProjets}
-                navDocuments={data.navDocuments}
-                navCommunication={data.navCommunication}
+                navDocuments={nav.documents}
+                navCommunication={nav.communication}
+                groupLabels={groupLabels}
                 onOpenNotifications={onOpenNotifications}
                 notificationCount={notificationCount}
                 reconciliationCount={reconciliationCount}

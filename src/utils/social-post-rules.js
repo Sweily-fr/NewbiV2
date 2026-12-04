@@ -1392,9 +1392,11 @@ export function normalizeConnectors(connectors, platforms) {
 /**
  * Message du retour de connexion en échec (?social_error=<code>).
  * Code inconnu : message générique (Zernio ajoute des codes sans prévenir).
- * `platform` : réseau ou clé de connecteur.
+ * `platform` : réseau ou clé de connecteur. `workspaceName` : espace où
+ * le compte est déjà connecté (donné seulement si l'utilisateur en est
+ * membre).
  */
-export function getSocialConnectErrorMessage(code, platform) {
+export function getSocialConnectErrorMessage(code, platform, workspaceName) {
   const label =
     PLATFORM_RULES[getConnectorPlatform(platform)]?.label || "ce réseau";
   switch (code) {
@@ -1407,7 +1409,11 @@ export function getSocialConnectErrorMessage(code, platform) {
     case "cancelled":
       return `Connexion à ${label} annulée.`;
     case "no_facebook_pages":
-      return "Aucune page Facebook n'a été choisie. Recommencez en cochant la page à utiliser.";
+      return "Aucune page Facebook n'a été choisie. Recommencez en cochant la page à utiliser. Si elle n'apparaît pas, demandez un accès complet à la page dans son portefeuille business Meta.";
+    case "no_facebook_publish_rights":
+      return "Votre profil Facebook ne peut pas publier sur la page choisie. Demandez un accès complet à la page, puis recommencez.";
+    case "facebook_permissions_declined":
+      return "Une autorisation Facebook a été décochée. Recommencez en laissant toutes les autorisations actives.";
     case "payment_required":
     case "PAYMENT_REQUIRED":
       return "Connexion momentanément indisponible, contactez le support Newbi.";
@@ -1417,8 +1423,12 @@ export function getSocialConnectErrorMessage(code, platform) {
       return "Votre rôle ne permet pas de connecter un réseau social.";
     case "no_account":
       return `Aucun compte ${label} n'a été autorisé. Recommencez en choisissant le compte à utiliser.`;
-    case "account_in_use":
-      return `Ce compte ${label} est déjà connecté à un autre espace Newbi. Déconnectez-le de cet espace d'abord.`;
+    case "account_in_use": {
+      const name = String(workspaceName || "").trim();
+      return name
+        ? `Ce compte ${label} est déjà connecté à l'espace « ${name} ». Déconnectez-le de cet espace d'abord.`
+        : `Ce compte ${label} est déjà connecté à un autre espace Newbi. Demandez à la personne qui l'a connecté de l'en déconnecter.`;
+    }
     case "unavailable":
       return `La connexion à ${label} n'est pas disponible pour le moment.`;
     case "invalid_state":

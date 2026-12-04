@@ -143,11 +143,13 @@ export function SocialPostsProvider({
 
   const mutations = useSocialPostMutations({ boardId, workspaceId });
 
-  // Fenêtre de programmation : { open, post (modification), restoreDraft }
+  // Fenêtre de programmation : { open, post (modification), restoreDraft,
+  // sourceTask (tâche convertie en post) }
   const [composer, setComposer] = useState({
     open: false,
     post: null,
     restoreDraft: false,
+    sourceTask: null,
   });
   const [composerMounted, setComposerMounted] = useState(false);
   const openComposer = useCallback((options = {}) => {
@@ -156,6 +158,7 @@ export function SocialPostsProvider({
       open: true,
       post: options.post || null,
       restoreDraft: !!options.restoreDraft,
+      sourceTask: options.post ? null : options.sourceTask || null,
     });
   }, []);
   const closeComposer = useCallback(() => {
@@ -217,6 +220,7 @@ export function SocialPostsProvider({
             onClose={closeComposer}
             post={composer.post}
             restoreDraft={composer.restoreDraft}
+            sourceTask={composer.sourceTask}
           />
         )}
       </SocialPostsStoreContext.Provider>
@@ -247,6 +251,37 @@ export function ScheduleSocialPostButton({ disabled, title }) {
         decorative
       />
       <span className="hidden sm:inline">Programmer un post</span>
+    </Button>
+  );
+}
+
+/**
+ * Bouton « Convertir en post » de la fenêtre d'une tâche : ouvre la
+ * fenêtre de programmation avec le titre, la description, l'échéance et
+ * les pièces jointes de la tâche, qui devient la carte du post. Masqué si
+ * la tâche a déjà un post ou si le rôle ne permet pas de programmer.
+ */
+export function ConvertTaskToSocialPostButton({ task, className }) {
+  const social = useSocialPublishing();
+  const post = useTaskSocialPost(task?.id);
+  if (!social?.canSchedule || social.isReadOnly || !task?.id || post) {
+    return null;
+  }
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={className}
+      onClick={() => social.openComposer({ sourceTask: task })}
+      title="Convertir cette tâche en post réseaux sociaux"
+    >
+      <SocialNetworkIconStack
+        platforms={["instagram", "tiktok", "linkedin"]}
+        size={14}
+        decorative
+      />
+      Convertir en post
     </Button>
   );
 }

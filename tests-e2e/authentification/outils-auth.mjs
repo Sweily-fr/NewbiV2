@@ -188,6 +188,7 @@ export const ONGLETS = {
   "coordonnees-bancaires": "Coordonnées bancaires",
   "informations-legales": "Informations légales",
   securite: "Sécurité",
+  menu: "Menu",
   espaces: "Espaces",
   roles: "Rôles",
   applications: "Applications",

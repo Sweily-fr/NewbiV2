@@ -31,6 +31,7 @@ import { EndHour, StartHour } from "./constants";
 import { frenchHolidayName } from "@/src/utils/french-holidays";
 import { CALENDAR_WEEK_OPTIONS } from "@/src/utils/calendar-linked-items";
 import { cn } from "@/src/lib/utils";
+import { AvailabilityColumn } from "./availability-overlay";
 
 // WeekView props converted to JSDoc
 /**
@@ -55,6 +56,7 @@ export const WeekView = React.memo(function WeekView({
   events,
   onEventSelect,
   onEventCreate,
+  availability = null,
 }) {
   const days = useMemo(() => {
     const weekStart = startOfWeek(currentDate, CALENDAR_WEEK_OPTIONS);
@@ -347,6 +349,10 @@ export const WeekView = React.memo(function WeekView({
               className="border-border/70 relative grid auto-cols-fr border-r last:border-r-0"
               data-today={isToday(day) || undefined}
             >
+              {/* Indisponibilités des membres choisis (filtres) */}
+              {availability?.length > 0 && (
+                <AvailabilityColumn day={day} availability={availability} />
+              )}
               {/* Positioned events */}
               {(processedDayEvents[dayIndex] ?? []).map((positionedEvent) => (
                 <div
