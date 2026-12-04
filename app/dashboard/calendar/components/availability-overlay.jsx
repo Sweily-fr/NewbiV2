@@ -169,7 +169,7 @@ export function AvailabilityLegend({
             title={
               member.connectedCalendars > 0
                 ? `${member.name} : calendrier Newbi et ${member.connectedCalendars} ${member.connectedCalendars > 1 ? "agendas connectés" : "agenda connecté"}`
-                : `${member.name} : calendrier Newbi seulement (aucun agenda connecté)`
+                : `${member.name} : calendrier Newbi et prise de rendez-vous seulement (aucun agenda connecté)`
             }
           >
             <span

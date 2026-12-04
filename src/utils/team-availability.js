@@ -25,6 +25,7 @@ export const AVAILABILITY_SOURCE_LABELS = {
   google: "Google Agenda",
   microsoft: "Outlook",
   apple: "Apple Calendar",
+  booking: "jour bloqué de la prise de rendez-vous",
 };
 
 const HOUR_MS = 60 * 60 * 1000;
