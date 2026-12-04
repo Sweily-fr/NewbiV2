@@ -10,8 +10,6 @@ import {
   Search,
   Trash2,
   AlignLeft,
-  Filter,
-  Users,
   FileText,
   Euro,
   CircleXIcon,
@@ -272,6 +270,9 @@ import { KanbanListView } from "./components/KanbanListView";
 import { KanbanGanttView } from "./components/KanbanGanttView";
 import { KanbanCalendarView } from "./components/KanbanCalendarView";
 import { MemberFilterButton } from "./components/MemberFilterButton";
+import { KanbanFiltersMenu } from "./components/KanbanFiltersMenu";
+import { useKanbanFilters } from "./hooks/useKanbanFilters";
+import { collectBoardTags } from "@/src/utils/kanban-task-filters";
 import { ShareBoardDialog } from "./components/ShareBoardDialog";
 import { SaveTemplateDialog } from "./components/SaveTemplateDialog";
 import { ConvertToInvoiceModal } from "./components/ConvertToInvoiceModal";
@@ -1098,9 +1099,52 @@ function KanbanBoardPageContent({ params }) {
     clearSelectedMembers,
     members,
     loading: membersLoading,
-    filterTasksByMember,
     fetchMembers,
   } = useKanbanMemberFilter(workspaceId);
+
+  const {
+    searchQuery,
+    setSearchQuery,
+    searchExact,
+    setSearchExact,
+    filterTasks: filterTasksBySearch,
+  } = useKanbanSearch();
+
+  // Filtres combinés (statut, priorité, membres, étiquettes, dates)
+  const {
+    filters: kanbanFilters,
+    activeFilterCount,
+    toggleColumnId: toggleFilterColumnId,
+    togglePriority: toggleFilterPriority,
+    toggleTagName: toggleFilterTagName,
+    setDateField: setFilterDateField,
+    selectDatePreset: selectFilterDatePreset,
+    setDateRange: setFilterDateRange,
+    clearDateFilter,
+    clearFilters: clearKanbanFilters,
+    matchesFilters,
+    filterTasksByFilters,
+  } = useKanbanFilters({ selectedMemberIds, columns: localColumns });
+
+  // Étiquettes utilisées sur le tableau (proposées dans le filtre)
+  const boardTags = React.useMemo(
+    () => collectBoardTags(board?.tasks || []),
+    [board?.tasks],
+  );
+
+  const clearAllFilters = React.useCallback(() => {
+    clearKanbanFilters();
+    clearSelectedMembers();
+  }, [clearKanbanFilters, clearSelectedMembers]);
+
+  // Prédicat « tâche visible » (filtres + recherche) pour le drag & drop :
+  // les index visuels doivent être convertis en index réels dans la colonne
+  const hasVisibleFilter =
+    activeFilterCount > 0 || Boolean(searchQuery?.trim());
+  const matchesVisibleTask = React.useCallback(
+    (task) => matchesFilters(task) && filterTasksBySearch([task]).length > 0,
+    [matchesFilters, filterTasksBySearch],
+  );
 
   // Hook DnD simplifié avec @hello-pangea/dnd
   const { handleDragEnd: dndHandleDragEnd } = useKanbanDnDSimple(
@@ -1111,7 +1155,7 @@ function KanbanBoardPageContent({ params }) {
     setLocalColumns,
     reorderColumnsMutation,
     markReorderAction,
-    selectedMemberIds, // Passer le filtre pour recalculer les positions correctement
+    hasVisibleFilter ? matchesVisibleTask : null, // Recalcule les positions réelles quand un filtre est actif
   );
 
   // Wrapper handleDragEnd — shared by both board (custom DnD) and list (@hello-pangea/dnd)
@@ -1147,14 +1191,6 @@ function KanbanBoardPageContent({ params }) {
     },
     [localColumns],
   );
-
-  const {
-    searchQuery,
-    setSearchQuery,
-    searchExact,
-    setSearchExact,
-    filterTasks: filterTasksBySearch,
-  } = useKanbanSearch();
 
   // Ref pour éviter que l'effet de synchronisation URL → modal ne réouvre
   // une tâche qu'on vient de fermer (avant que useSearchParams ne se mette à jour)
@@ -1243,14 +1279,14 @@ function KanbanBoardPageContent({ params }) {
     [id, handleOpenEditTaskModal, router],
   );
 
-  // Fonction de filtrage combinée (recherche + membre)
+  // Fonction de filtrage combinée (recherche + filtres statut/priorité/membres/étiquettes/dates)
   const filterTasks = React.useCallback(
     (tasks) => {
       let filtered = filterTasksBySearch(tasks);
-      filtered = filterTasksByMember(filtered);
+      filtered = filterTasksByFilters(filtered);
       return filtered;
     },
-    [filterTasksBySearch, filterTasksByMember],
+    [filterTasksBySearch, filterTasksByFilters],
   );
 
   // Navigation prev/next entre tâches pour le modal.
@@ -1920,104 +1956,25 @@ function KanbanBoardPageContent({ params }) {
                   setSearchExact={setSearchExact}
                 />
 
-                {/* Bouton Filtres */}
-                <DropdownMenu
-                  onOpenChange={(open) => {
-                    if (open) fetchMembers();
-                  }}
-                >
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant={
-                        selectedMemberIds.length > 0 ? "primary" : "outline"
-                      }
-                      size="icon"
-                      className="relative"
-                      title="Filtres"
-                    >
-                      <Filter size={14} aria-hidden="true" />
-                      {selectedMemberIds.length > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#5A50FF] text-[9px] font-bold text-white">
-                          {selectedMemberIds.length}
-                        </span>
-                      )}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-[240px]">
-                    <DropdownMenuItem
-                      onClick={() => clearSelectedMembers()}
-                      className="cursor-pointer"
-                    >
-                      Effacer le filtre
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger className="whitespace-nowrap">
-                        <Users className="h-4 w-4 mr-2" />
-                        Par utilisateurs
-                        {selectedMemberIds.length > 0 && (
-                          <Badge variant="secondary" className="ml-auto">
-                            {selectedMemberIds.length}
-                          </Badge>
-                        )}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="w-[250px]">
-                        {membersLoading ? (
-                          <div className="text-xs text-muted-foreground px-2 py-4 text-center">
-                            Chargement...
-                          </div>
-                        ) : members && members.length > 0 ? (
-                          <div className="space-y-1 p-1">
-                            {members.map((member) => (
-                              <DropdownMenuItem
-                                key={member.id}
-                                onSelect={(e) => {
-                                  e.preventDefault();
-                                  toggleMemberId(member.id);
-                                }}
-                                className="flex items-center px-2 py-1.5 cursor-pointer text-sm"
-                              >
-                                {member.image ? (
-                                  <img
-                                    src={member.image}
-                                    alt={member.name || member.email}
-                                    className="w-6 h-6 rounded-full mr-2 object-cover"
-                                  />
-                                ) : (
-                                  <div className="w-6 h-6 rounded-full mr-2 bg-primary/20 flex items-center justify-center text-xs font-medium">
-                                    {(member.name || member.email)
-                                      .charAt(0)
-                                      .toUpperCase()}
-                                  </div>
-                                )}
-                                <span className="flex-1">
-                                  {member.name || member.email}
-                                </span>
-                                <div
-                                  className={`w-4 h-4 rounded border flex items-center justify-center ${
-                                    selectedMemberIds.includes(member.id)
-                                      ? "bg-primary border-primary"
-                                      : "border-muted-foreground/50"
-                                  }`}
-                                >
-                                  {selectedMemberIds.includes(member.id) && (
-                                    <span className="text-white text-xs">
-                                      ✓
-                                    </span>
-                                  )}
-                                </div>
-                              </DropdownMenuItem>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="text-xs text-muted-foreground px-2 py-4 text-center">
-                            Aucun membre
-                          </div>
-                        )}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {/* Bouton Filtres (combinables) */}
+                <KanbanFiltersMenu
+                  filters={kanbanFilters}
+                  activeFilterCount={activeFilterCount}
+                  columns={localColumns}
+                  tags={boardTags}
+                  members={members}
+                  membersLoading={membersLoading}
+                  onOpen={fetchMembers}
+                  onToggleColumn={toggleFilterColumnId}
+                  onTogglePriority={toggleFilterPriority}
+                  onToggleMember={toggleMemberId}
+                  onToggleTag={toggleFilterTagName}
+                  onDateFieldChange={setFilterDateField}
+                  onDatePresetSelect={selectFilterDatePreset}
+                  onDateRangeChange={setFilterDateRange}
+                  onClearDate={clearDateFilter}
+                  onClearAll={clearAllFilters}
+                />
 
                 <ScheduleSocialPostButton
                   disabled={isReadOnly}

@@ -8,6 +8,7 @@ import MobileSettingsNavigation from "./mobile-settings-navigation";
 // Import des sections (même contenu que desktop)
 import PreferencesSection from "../preferences-section";
 import GeneraleSection from "../generale-section";
+import MenuSection from "../menu-section";
 import CoordonneesBancairesSection from "../coordonnees-bancaires-section";
 import InformationsLegalesSection from "../informations-legales-section";
 import EspacesSection from "../espaces-section";
@@ -68,6 +69,7 @@ export function MobileSettingsModal({
       label: "Informations légales",
       icon: "FileText",
     },
+    { id: "menu", label: "Menu", icon: "PanelLeft" },
     { id: "espaces", label: "Espaces", icon: "Settings" },
     { id: "personnes", label: "Accès", icon: "Users", disabled: true },
     { id: "facturation", label: "Facturation", icon: "CreditCard" },
@@ -106,6 +108,7 @@ export function MobileSettingsModal({
         "coordonnees-bancaires",
         "informations-legales",
         "security",
+        "menu",
       ].includes(activeTab)
     ) {
       return (
@@ -148,6 +151,8 @@ export function MobileSettingsModal({
             canManageOrgSettings={canManageOrgSettings}
           />
         );
+      case "menu":
+        return <MenuSection canManageOrgSettings={canManageOrgSettings} />;
       case "coordonnees-bancaires":
         return (
           <CoordonneesBancairesSection

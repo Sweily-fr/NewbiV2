@@ -2220,6 +2220,13 @@ export const organizationPlugin = organization({
           input: true,
           required: false,
         },
+        // Noms du menu choisis par l'espace (JSON { [adresse ou group:id]: nom },
+        // voir src/lib/navigation-labels.js)
+        navigationLabels: {
+          type: "string",
+          input: true,
+          required: false,
+        },
         // Commercial name display setting (devis, factures, bons de commande, avoirs)
         showCommercialName: {
           type: "boolean",
