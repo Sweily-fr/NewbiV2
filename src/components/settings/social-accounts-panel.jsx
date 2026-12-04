@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  Check,
+  Info,
+  Loader2,
+  Minus,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import {
   AlertDialog,
@@ -14,6 +22,11 @@ import {
   AlertDialogTitle,
 } from "@/src/components/ui/alert-dialog";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/src/components/ui/popover";
+import {
   useConnectSocialAccount,
   useSocialAccountActions,
   useSocialPublishingStatus,
@@ -22,6 +35,7 @@ import {
   SOCIAL_PLATFORMS,
   buildSettingsReturnTo,
   getAccountConnectorKey,
+  getConnectorDetails,
   getPlatformLabel,
 } from "@/src/utils/social-post-rules";
 import {
@@ -44,6 +58,60 @@ const PLATFORM_HINTS = {
   twitter: "Compte X",
   tiktok: "Compte TikTok",
 };
+
+/**
+ * Bouton « i » d'un choix de connexion : avantages et limites de cette
+ * façon de connecter le réseau (son tendance, Page Facebook exigée…).
+ * Popover plutôt qu'infobulle : s'ouvre aussi au toucher sur mobile.
+ */
+function ConnectorDetails({ connector }) {
+  const details = getConnectorDetails(connector.key);
+  if (!details) return null;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Avantages et limites : ${connector.label}`}
+          className="inline-flex h-5 w-5 flex-shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-[#f0f0f2] hover:text-foreground dark:hover:bg-[#232323]"
+        >
+          <Info className="h-3.5 w-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 space-y-3 text-xs">
+        <p className="text-sm font-medium">{connector.label}</p>
+        <div className="space-y-1.5">
+          <p className="font-medium text-green-600 dark:text-green-400">
+            Avantages
+          </p>
+          <ul className="space-y-1">
+            {details.pros.map((item) => (
+              <li key={item} className="flex gap-1.5">
+                <Check className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-green-600 dark:text-green-400" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        {details.cons.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="font-medium text-amber-600 dark:text-amber-400">
+              Limites
+            </p>
+            <ul className="space-y-1">
+              {details.cons.map((item) => (
+                <li key={item} className="flex gap-1.5">
+                  <Minus className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function StatusPill({ status }) {
   if (status === "active") {
@@ -201,7 +269,10 @@ export function SocialAccountsPanel({
                       className="flex items-center justify-between gap-3 rounded-lg border border-[#eeeff1] px-2.5 py-2 dark:border-[#232323]"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm">{connector.label}</p>
+                        <div className="flex items-center gap-1">
+                          <p className="text-sm">{connector.label}</p>
+                          <ConnectorDetails connector={connector} />
+                        </div>
                         {connector.description && (
                           <p className="text-xs text-muted-foreground">
                             {connector.description}

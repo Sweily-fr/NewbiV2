@@ -1342,6 +1342,67 @@ export function getConnectorDescription(connector) {
   );
 }
 
+/**
+ * Avantages et limites de chaque façon de connecter un réseau, affichés
+ * derrière le bouton « i » du choix de connexion (Paramètres > Réseaux
+ * sociaux) : le client sait d'avance ce qu'il perd (son tendance…) selon
+ * le bouton qu'il choisit.
+ */
+const CONNECTOR_DETAILS = {
+  instagram: {
+    pros: [
+      "Connexion avec votre seul compte Instagram professionnel, sans Page Facebook",
+      "Photos, carrousels (photos et vidéos), Reels et stories",
+    ],
+    cons: [
+      "Pas de musique ni de son tendance sur les Reels",
+      "Connexion à renouveler tous les 60 jours (fait automatiquement)",
+    ],
+  },
+  instagram_unified: {
+    pros: [
+      "Connexion avec votre seul compte Instagram professionnel, sans Page Facebook",
+      "Photos, carrousels (photos et vidéos), Reels et stories",
+      "La connexion n'expire pas",
+    ],
+    cons: ["Pas de musique ni de son tendance sur les Reels"],
+  },
+  instagram_facebook: {
+    pros: [
+      "Musique et son tendance d'Instagram sur les Reels",
+      "Photos, carrousels (photos et vidéos), Reels et stories",
+    ],
+    cons: [
+      "Le compte Instagram doit être relié à une Page Facebook que vous gérez",
+      "Connexion par votre compte Facebook, renouvelée automatiquement tous les 60 jours",
+    ],
+  },
+  tiktok: {
+    pros: [
+      "Vidéo ou carrousel de photos",
+      "Choix de la confidentialité de chaque post",
+      "Envoi en brouillon dans l'application TikTok",
+    ],
+    cons: ["Pas de son tendance"],
+  },
+  tiktok_business: {
+    pros: [
+      "Son tendance de la bibliothèque musicale TikTok, sur une vidéo ou des photos",
+      "Envoi en brouillon dans l'application TikTok",
+    ],
+    cons: ["Les vidéos sont toujours publiques", "15 posts par jour au plus"],
+  },
+};
+
+/**
+ * Avantages et limites d'une façon de connecter un réseau (clé de
+ * connecteur), null si rien à expliquer.
+ * @returns {{ pros: string[], cons: string[] }|null}
+ */
+export function getConnectorDetails(key) {
+  return CONNECTOR_DETAILS[key] || null;
+}
+
 function connectorEntryOf(account) {
   return Object.entries(SOCIAL_CONNECTORS).find(
     ([, entry]) =>
