@@ -556,5 +556,11 @@ describe("connexion par connecteur", () => {
     expect(
       getSocialConnectErrorMessage("oauth_denied", "tiktok_business"),
     ).toBe("Connexion à TikTok annulée.");
+    expect(
+      getSocialConnectErrorMessage("no_facebook_publish_rights", "facebook"),
+    ).toMatch(/ne peut pas publier/);
+    expect(
+      getSocialConnectErrorMessage("facebook_permissions_declined", "facebook"),
+    ).toMatch(/autorisation Facebook a été décochée/);
   });
 });
