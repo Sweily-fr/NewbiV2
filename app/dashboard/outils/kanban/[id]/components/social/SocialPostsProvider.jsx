@@ -12,6 +12,7 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
+import { Settings2 } from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import { SocialNetworkIconStack } from "./SocialNetworkIcon";
 import {
@@ -26,6 +27,13 @@ import {
 // tableau qui ne programme pas de post
 const SocialPostModal = dynamic(
   () => import("./SocialPostModal").then((m) => m.SocialPostModal),
+  { ssr: false },
+);
+const BoardSocialAccountsDialog = dynamic(
+  () =>
+    import("./BoardSocialAccountsDialog").then(
+      (m) => m.BoardSocialAccountsDialog,
+    ),
   { ssr: false },
 );
 
@@ -103,7 +111,8 @@ export function SocialPostsProvider({
   isReadOnly = false,
   children,
 }) {
-  const status = useSocialPublishingStatus(workspaceId);
+  // Comptes de ce tableau seulement (chaque tableau a les siens)
+  const status = useSocialPublishingStatus(workspaceId, { boardId });
   const enabled = status.enabled;
 
   const { posts, startPolling, stopPolling } = useBoardSocialPosts({
@@ -167,6 +176,16 @@ export function SocialPostsProvider({
 
   const canSchedule = enabled && canCreate && status.canSchedule;
 
+  // Fenêtre « Réseaux sociaux du tableau » (connecter, ajouter, retirer)
+  const [accountsOpen, setAccountsOpen] = useState(false);
+  const [accountsMounted, setAccountsMounted] = useState(false);
+  const openAccounts = useCallback(() => {
+    setAccountsMounted(true);
+    setAccountsOpen(true);
+  }, []);
+  const canOpenAccounts =
+    enabled && (status.canManageAccounts || status.canSchedule);
+
   // Retour d'une connexion lancée depuis la fenêtre (?socialPost=new) : on
   // la rouvre avec le brouillon, puis on nettoie l'adresse
   const searchParams = useSearchParams();
@@ -183,6 +202,20 @@ export function SocialPostsProvider({
     if (canSchedule && !isReadOnly) openComposer({ restoreDraft: true });
   }, [wantsComposer, status.loaded, canSchedule, isReadOnly, openComposer]);
 
+  // Retour d'une connexion lancée depuis « Réseaux sociaux du tableau »
+  const wantsAccounts = searchParams?.get("socialAccounts") === "open";
+  useEffect(() => {
+    if (!wantsAccounts || !status.loaded) return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("socialAccounts");
+      window.history.replaceState(null, "", url.pathname + url.search);
+    } catch {
+      // Adresse non modifiable : sans conséquence
+    }
+    if (canOpenAccounts) openAccounts();
+  }, [wantsAccounts, status.loaded, canOpenAccounts, openAccounts]);
+
   const value = useMemo(
     () => ({
       enabled,
@@ -195,6 +228,8 @@ export function SocialPostsProvider({
       isReadOnly,
       mutations,
       openComposer,
+      canOpenAccounts,
+      openAccounts,
     }),
     [
       enabled,
@@ -207,6 +242,8 @@ export function SocialPostsProvider({
       isReadOnly,
       mutations,
       openComposer,
+      canOpenAccounts,
+      openAccounts,
     ],
   );
 
@@ -221,6 +258,12 @@ export function SocialPostsProvider({
             post={composer.post}
             restoreDraft={composer.restoreDraft}
             sourceTask={composer.sourceTask}
+          />
+        )}
+        {enabled && accountsMounted && (
+          <BoardSocialAccountsDialog
+            open={accountsOpen}
+            onOpenChange={setAccountsOpen}
           />
         )}
       </SocialPostsStoreContext.Provider>
@@ -251,6 +294,28 @@ export function ScheduleSocialPostButton({ disabled, title }) {
         decorative
       />
       <span className="hidden sm:inline">Programmer un post</span>
+    </Button>
+  );
+}
+
+/**
+ * Bouton « Réseaux sociaux du tableau » de la barre d'onglets : comptes
+ * connectés à ce tableau. Icône seule.
+ */
+export function BoardSocialAccountsButton({ disabled }) {
+  const social = useSocialPublishing();
+  if (!social?.canOpenAccounts) return null;
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      className="cursor-pointer"
+      onClick={() => social.openAccounts()}
+      disabled={disabled}
+      title="Réseaux sociaux du tableau"
+      aria-label="Réseaux sociaux du tableau"
+    >
+      <Settings2 size={16} aria-hidden="true" />
     </Button>
   );
 }

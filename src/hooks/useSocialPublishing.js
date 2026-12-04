@@ -4,7 +4,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useApolloClient, useMutation, useQuery } from "@apollo/client";
 import { toast } from "@/src/components/ui/sonner";
 import {
+  ATTACH_SOCIAL_ACCOUNT_TO_BOARD,
   CANCEL_SOCIAL_POST,
+  DETACH_SOCIAL_ACCOUNT_FROM_BOARD,
   COMPLETE_SOCIAL_VIDEO_UPLOAD,
   CONNECT_SOCIAL_ACCOUNT,
   DISCONNECT_SOCIAL_ACCOUNT,
@@ -64,14 +66,19 @@ export function getApiErrorMessage(error, fallback) {
 
 /**
  * État de la fonctionnalité pour l'espace : activée côté serveur, droits de
- * l'utilisateur et comptes connectés. Si l'API ne connaît pas encore la
- * requête, tout reste masqué, sans message d'erreur.
+ * l'utilisateur et comptes connectés. Avec `boardId` : comptes rattachés à
+ * ce tableau, et `attachableAccounts` (autres comptes de l'espace, qu'on
+ * peut y ajouter). Si l'API ne connaît pas encore la requête, tout reste
+ * masqué, sans message d'erreur.
  */
-export function useSocialPublishingStatus(workspaceId, { skip = false } = {}) {
+export function useSocialPublishingStatus(
+  workspaceId,
+  { skip = false, boardId = null } = {},
+) {
   const { data, loading, error, refetch } = useQuery(
     GET_SOCIAL_PUBLISHING_STATUS,
     {
-      variables: { workspaceId },
+      variables: { workspaceId, ...(boardId ? { boardId } : {}) },
       skip: skip || !workspaceId,
       fetchPolicy: "cache-and-network",
       nextFetchPolicy: "cache-first",
@@ -91,6 +98,7 @@ export function useSocialPublishingStatus(workspaceId, { skip = false } = {}) {
       canManageAccounts: !!status?.canManageAccounts,
       canSchedule: !!status?.canSchedule,
       accounts: status?.accounts || EMPTY,
+      attachableAccounts: status?.attachableAccounts || EMPTY,
       platforms,
       // Façons de connecter chaque réseau (« Instagram », « Instagram via
       // Facebook »…), une par réseau si l'API ne les donne pas
@@ -109,9 +117,9 @@ export function useSocialPublishingStatus(workspaceId, { skip = false } = {}) {
  * le navigateur y part et revient sur `returnTo` (?social_connected=…).
  * `connector` : clé d'un SocialConnector (« instagram_facebook »…), absente
  * pour la connexion habituelle du réseau. `connecting` : clé (ou réseau) en
- * cours de connexion.
+ * cours de connexion. `boardId` : tableau où rattacher les comptes connectés.
  */
-export function useConnectSocialAccount(workspaceId) {
+export function useConnectSocialAccount(workspaceId, { boardId = null } = {}) {
   const [connectMutation] = useMutation(CONNECT_SOCIAL_ACCOUNT);
   const [connecting, setConnecting] = useState(null);
 
@@ -125,6 +133,7 @@ export function useConnectSocialAccount(workspaceId) {
             platform,
             ...(connector ? { connector } : {}),
             returnTo,
+            ...(boardId ? { boardId } : {}),
             workspaceId,
           },
         });
@@ -144,10 +153,73 @@ export function useConnectSocialAccount(workspaceId) {
         );
       }
     },
-    [connectMutation, workspaceId],
+    [connectMutation, workspaceId, boardId],
   );
 
   return { connect, connecting };
+}
+
+/**
+ * Comptes d'un tableau : ajouter un compte déjà connecté à l'espace, ou le
+ * retirer du tableau (il reste connecté à l'espace et aux autres tableaux).
+ * `pendingId` : compte en cours d'ajout ou de retrait.
+ */
+export function useBoardSocialAccountActions({ boardId, workspaceId }) {
+  const options = {
+    refetchQueries: ["GetSocialPublishingStatus", "GetBoardSocialPosts"],
+    awaitRefetchQueries: true,
+  };
+  const [attachMutation] = useMutation(ATTACH_SOCIAL_ACCOUNT_TO_BOARD, options);
+  const [detachMutation] = useMutation(
+    DETACH_SOCIAL_ACCOUNT_FROM_BOARD,
+    options,
+  );
+  const [pendingId, setPendingId] = useState(null);
+
+  const run = useCallback(
+    async (mutation, account, success, failure) => {
+      if (!account?.id || !boardId) return false;
+      setPendingId(account.id);
+      try {
+        throwIfMutationErrors(
+          await mutation({
+            variables: { accountId: account.id, boardId, workspaceId },
+          }),
+        );
+        toast.success(success);
+        return true;
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, failure));
+        return false;
+      } finally {
+        setPendingId(null);
+      }
+    },
+    [boardId, workspaceId],
+  );
+
+  const attach = useCallback(
+    (account) =>
+      run(
+        attachMutation,
+        account,
+        `Compte ${getPlatformLabel(account.platform)} ajouté au tableau`,
+        "Impossible d'ajouter ce compte au tableau.",
+      ),
+    [run, attachMutation],
+  );
+  const detach = useCallback(
+    (account) =>
+      run(
+        detachMutation,
+        account,
+        `Compte ${getPlatformLabel(account.platform)} retiré du tableau`,
+        "Impossible de retirer ce compte du tableau.",
+      ),
+    [run, detachMutation],
+  );
+
+  return { attach, detach, pendingId };
 }
 
 /** Déconnexion et actualisation des comptes (Paramètres) */

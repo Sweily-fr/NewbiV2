@@ -17,6 +17,11 @@ vi.mock(
 vi.mock("@/src/hooks/useSocialPublishing", async (importOriginal) => ({
   ...(await importOriginal()),
   useConnectSocialAccount: () => ({ connect: vi.fn(), connecting: null }),
+  useBoardSocialAccountActions: () => ({
+    attach: vi.fn(async () => true),
+    detach: vi.fn(async () => true),
+    pendingId: null,
+  }),
 }));
 vi.mock("@/src/components/ui/sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
