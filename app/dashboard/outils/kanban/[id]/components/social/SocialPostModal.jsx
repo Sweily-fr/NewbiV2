@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Send,
+  Settings2,
   X,
   Zap,
 } from "lucide-react";
@@ -45,12 +46,15 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
 import { toast } from "@/src/components/ui/sonner";
 import { cn } from "@/src/lib/utils";
 import {
   getApiErrorMessage,
+  useBoardSocialAccountActions,
   useConnectSocialAccount,
 } from "@/src/hooks/useSocialPublishing";
 import {
@@ -353,8 +357,13 @@ function AccountsPicker({
   onConnect,
   connecting,
   allowAdd,
+  attachableAccounts = [],
+  onAttach,
+  attachingId,
+  onManage,
 }) {
   const connectorKeys = new Set(connectors.map((c) => c.key));
+  const canAttach = canManageAccounts && allowAdd && !!onAttach;
   if (accounts.length === 0) {
     return (
       <div className="rounded-xl border border-dashed px-4 py-6 text-center">
@@ -362,8 +371,41 @@ function AccountsPicker({
           <Send className="h-5 w-5" />
         </div>
         <p className="text-sm font-medium">
-          Connectez votre premier réseau social
+          Connectez un réseau social à ce tableau
         </p>
+        {canAttach && attachableAccounts.length > 0 && (
+          <div className="mx-auto mt-3 mb-1 max-w-md">
+            <p className="mb-2 text-xs text-muted-foreground">
+              Comptes déjà connectés à l&apos;espace :
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {attachableAccounts.map((account) => (
+                <button
+                  key={account.id}
+                  type="button"
+                  onClick={() => onAttach(account)}
+                  disabled={!!attachingId}
+                  className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full border border-dashed py-1 pl-1 pr-3 text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground disabled:opacity-50"
+                >
+                  <SocialAccountAvatar account={account} size={24} />
+                  <span className="max-w-[140px] truncate">
+                    {getSocialAccountName(account)}
+                  </span>
+                  {attachingId === account.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              ))}
+            </div>
+            {connectors.length > 0 && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Ou connectez un nouveau compte :
+              </p>
+            )}
+          </div>
+        )}
         {canManageAccounts && connectors.length === 0 ? (
           <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
             Aucun réseau n&apos;est disponible pour le moment.
@@ -382,8 +424,7 @@ function AccountsPicker({
           </>
         ) : (
           <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-            Demandez à un administrateur de connecter un réseau dans Paramètres
-            &gt; Intégrations.
+            Demandez à un administrateur de connecter un réseau à ce tableau.
           </p>
         )}
       </div>
@@ -464,42 +505,80 @@ function AccountsPicker({
         );
       })}
 
-      {canManageAccounts && allowAdd && connectors.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-dashed px-3 py-1 text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Ajouter un compte
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64">
-            {connectors.map((connector) => (
-              <DropdownMenuItem
-                key={connector.key}
-                onSelect={() => onConnect(connector.platform, connector.key)}
-                disabled={!!connecting}
-                className="cursor-pointer items-start gap-2"
+      {canManageAccounts &&
+        allowAdd &&
+        (connectors.length > 0 ||
+          (canAttach && attachableAccounts.length > 0)) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-dashed px-3 py-1 text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground"
               >
-                <SocialNetworkIcon
-                  platform={connector.platform}
-                  title=""
-                  className="mt-0.5"
-                />
-                <span className="min-w-0">
-                  <span className="block">{connector.label}</span>
-                  {connector.description && (
-                    <span className="block text-xs text-muted-foreground">
-                      {connector.description}
-                    </span>
-                  )}
-                </span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <Plus className="h-3.5 w-3.5" />
+                Ajouter un compte
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64">
+              {canAttach && attachableAccounts.length > 0 && (
+                <>
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                    Comptes déjà connectés à l&apos;espace
+                  </DropdownMenuLabel>
+                  {attachableAccounts.map((account) => (
+                    <DropdownMenuItem
+                      key={account.id}
+                      onSelect={() => onAttach(account)}
+                      disabled={!!attachingId}
+                      className="cursor-pointer gap-2"
+                    >
+                      <SocialAccountAvatar account={account} size={20} />
+                      <span className="min-w-0 truncate">
+                        {getSocialAccountName(account)}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                    Nouveau compte
+                  </DropdownMenuLabel>
+                </>
+              )}
+              {connectors.map((connector) => (
+                <DropdownMenuItem
+                  key={connector.key}
+                  onSelect={() => onConnect(connector.platform, connector.key)}
+                  disabled={!!connecting}
+                  className="cursor-pointer items-start gap-2"
+                >
+                  <SocialNetworkIcon
+                    platform={connector.platform}
+                    title=""
+                    className="mt-0.5"
+                  />
+                  <span className="min-w-0">
+                    <span className="block">{connector.label}</span>
+                    {connector.description && (
+                      <span className="block text-xs text-muted-foreground">
+                        {connector.description}
+                      </span>
+                    )}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
+      {canManageAccounts && onManage && (
+        <button
+          type="button"
+          onClick={onManage}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <Settings2 className="h-3.5 w-3.5" />
+          Gérer les comptes du tableau
+        </button>
       )}
     </div>
   );
@@ -939,13 +1018,24 @@ export function SocialPostModal({
   sourceTask,
 }) {
   const social = useSocialPublishing();
-  const { status, boardId, workspaceId, columns, mutations } = social || {};
+  const { status, boardId, workspaceId, columns, mutations, openAccounts } =
+    social || {};
   const isEdit = !!post;
 
-  const accounts = useMemo(
-    () => sortAccounts(status?.accounts),
-    [status?.accounts],
-  );
+  // Comptes du tableau ; en modification, aussi ceux de l'espace que le
+  // post visait déjà (comptes d'avant le rattachement par tableau)
+  const accounts = useMemo(() => {
+    const own = status?.accounts || [];
+    const targeted = new Set(
+      (post?.targets || [])
+        .filter((t) => t.status !== "cancelled")
+        .map((t) => t.accountId),
+    );
+    const kept = (status?.attachableAccounts || []).filter((a) =>
+      targeted.has(a.id),
+    );
+    return sortAccounts(kept.length ? [...own, ...kept] : own);
+  }, [status?.accounts, status?.attachableAccounts, post?.targets]);
   // Façons de connecter chaque réseau (déjà normalisées par le hook ; les
   // simulations des tests n'en donnent pas toujours)
   const connectors = useMemo(
@@ -954,7 +1044,12 @@ export function SocialPostModal({
       normalizeConnectors(null, status?.platforms || SOCIAL_PLATFORMS),
     [status?.connectors, status?.platforms],
   );
-  const { connect, connecting } = useConnectSocialAccount(workspaceId);
+  // Comptes connectés depuis cette fenêtre : rattachés à ce tableau
+  const { connect, connecting } = useConnectSocialAccount(workspaceId, {
+    boardId,
+  });
+  const { attach: attachAccount, pendingId: attachingId } =
+    useBoardSocialAccountActions({ boardId, workspaceId });
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [content, setContent] = useState("");
@@ -1344,6 +1439,17 @@ export function SocialPostModal({
         : [...prev, accountId],
     );
   }, []);
+
+  // Compte de l'espace ajouté au tableau depuis la fenêtre : coché aussitôt
+  const handleAttachAccount = useCallback(
+    async (account) => {
+      if (!(await attachAccount(account))) return;
+      setSelectedIds((prev) =>
+        prev.includes(account.id) ? prev : [...prev, account.id],
+      );
+    },
+    [attachAccount],
+  );
 
   const patchTiktok = useCallback(
     (patch) => setTiktok((prev) => ({ ...prev, ...patch })),
@@ -1901,6 +2007,10 @@ export function SocialPostModal({
                   onConnect={handleConnect}
                   connecting={connecting}
                   allowAdd={!isEdit}
+                  attachableAccounts={status?.attachableAccounts}
+                  onAttach={handleAttachAccount}
+                  attachingId={attachingId}
+                  onManage={openAccounts}
                 />
                 <FieldError messages={errorsFor("accounts")} />
                 {xQuotaNote && (

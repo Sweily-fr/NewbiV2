@@ -124,8 +124,9 @@ export function SocialAccountsPanel({
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          Connectez vos comptes une fois : vous pourrez ensuite programmer vos
-          posts depuis vos tableaux (bouton « Programmer un post »).
+          Tous les comptes connectés à l&apos;espace. Chaque tableau choisit les
+          siens : connectez-les ou ajoutez-les depuis le tableau (bouton «
+          Réseaux sociaux du tableau » à côté de « Programmer un post »).
         </p>
         {manage && status.accounts.length > 0 && (
           <Button
@@ -307,8 +308,9 @@ export function SocialAccountsPanel({
               ?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Les posts programmés sur ce compte seront annulés. Les posts déjà
-              publiés restent en ligne.
+              Le compte sera retiré de tous les tableaux et les posts programmés
+              sur ce compte seront annulés. Les posts déjà publiés restent en
+              ligne.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

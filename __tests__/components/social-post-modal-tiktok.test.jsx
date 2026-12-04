@@ -28,6 +28,11 @@ vi.mock("@/src/hooks/useSocialPublishing", async (importOriginal) => ({
     connect: vi.fn(),
     connecting: null,
   }),
+  useBoardSocialAccountActions: () => ({
+    attach: vi.fn(async () => true),
+    detach: vi.fn(async () => true),
+    pendingId: null,
+  }),
   // Même objet à chaque rendu, comme le cache Apollo
   useTikTokCreatorInfo: () => creatorInfo,
 }));

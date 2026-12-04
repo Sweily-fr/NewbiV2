@@ -47,6 +47,11 @@ vi.mock(
 vi.mock("@/src/hooks/useSocialPublishing", async (importOriginal) => ({
   ...(await importOriginal()),
   useConnectSocialAccount: () => ({ connect: vi.fn(), connecting: null }),
+  useBoardSocialAccountActions: () => ({
+    attach: vi.fn(async () => true),
+    detach: vi.fn(async () => true),
+    pendingId: null,
+  }),
   useTikTokCreatorInfo: () => creator,
 }));
 vi.mock("@/src/utils/social-video-upload", async (importOriginal) => ({
