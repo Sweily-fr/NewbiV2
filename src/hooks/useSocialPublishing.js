@@ -13,6 +13,7 @@ import {
   GET_SOCIAL_PUBLISHING_STATUS,
   GET_SOCIAL_TRENDING_SOUNDS,
   GET_TIKTOK_CREATOR_INFO,
+  IMPORT_TASK_ATTACHMENT_AS_SOCIAL_MEDIA,
   REFRESH_SOCIAL_ACCOUNTS,
   RETRY_SOCIAL_POST,
   SCHEDULE_SOCIAL_POST,
@@ -30,7 +31,10 @@ import {
   normalizeConnectors,
   shouldPollSocialPosts,
 } from "@/src/utils/social-post-rules";
-import { uploadSocialVideo } from "@/src/utils/social-video-upload";
+import {
+  uploadSocialVideo,
+  waitForSocialVideo,
+} from "@/src/utils/social-video-upload";
 
 const POLL_INTERVAL_MS = 60 * 1000;
 const EMPTY = Object.freeze([]);
@@ -372,6 +376,9 @@ export function useSocialPostMutations({ boardId, workspaceId }) {
     refetchStatus,
   );
   const [uploadMutation] = useMutation(UPLOAD_SOCIAL_POST_MEDIA);
+  const [importAttachmentMutation] = useMutation(
+    IMPORT_TASK_ATTACHMENT_AS_SOCIAL_MEDIA,
+  );
   const [startVideoMutation] = useMutation(START_SOCIAL_VIDEO_UPLOAD);
   const [uploadChunkMutation] = useMutation(UPLOAD_SOCIAL_VIDEO_CHUNK);
   const [completeVideoMutation] = useMutation(COMPLETE_SOCIAL_VIDEO_UPLOAD);
@@ -430,6 +437,47 @@ export function useSocialPostMutations({ boardId, workspaceId }) {
       return result?.data?.uploadSocialPostMedia || null;
     },
     [uploadMutation, workspaceId],
+  );
+
+  /**
+   * Pièce jointe d'une tâche reprise comme média (lue par l'API). Vidéo :
+   * attend sa préparation (onMedia à chaque étape). Renvoie le média prêt.
+   */
+  const importTaskAttachment = useCallback(
+    async (taskId, attachmentId, { signal, onMedia } = {}) => {
+      const context = {
+        skipErrorToast: true,
+        ...(signal ? { fetchOptions: { signal } } : {}),
+      };
+      const result = await importAttachmentMutation({
+        variables: { taskId, attachmentId, workspaceId },
+        context,
+      });
+      throwIfMutationErrors(result);
+      const media = result?.data?.importTaskAttachmentAsSocialMedia;
+      if (!media) throw new Error("Pièce jointe non reprise");
+      onMedia?.(media);
+      if (media.kind !== "video" || media.status === "ready") return media;
+      return waitForSocialVideo(
+        media,
+        {
+          fetchMedia: async ({ mediaId, signal: s }) => {
+            const { data } = await client.query({
+              query: GET_SOCIAL_POST_MEDIA,
+              variables: { id: mediaId, workspaceId },
+              fetchPolicy: "network-only",
+              context: {
+                skipErrorToast: true,
+                ...(s ? { fetchOptions: { signal: s } } : {}),
+              },
+            });
+            return data?.socialPostMedia || null;
+          },
+        },
+        { signal, onMedia },
+      );
+    },
+    [importAttachmentMutation, client, workspaceId],
   );
 
   /**
@@ -500,6 +548,7 @@ export function useSocialPostMutations({ boardId, workspaceId }) {
     retry,
     upload,
     uploadVideo,
+    importTaskAttachment,
     scheduling,
     updating,
     cancelling,

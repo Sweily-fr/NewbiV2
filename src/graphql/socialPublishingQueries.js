@@ -237,6 +237,25 @@ export const UPLOAD_SOCIAL_POST_MEDIA = gql`
   ${SOCIAL_POST_MEDIA_FRAGMENT}
 `;
 
+// Pièce jointe d'une tâche (TaskImage.id) reprise par l'API comme média de
+// post (« Convertir en post ») : photo prête, vidéo en « processing »
+export const IMPORT_TASK_ATTACHMENT_AS_SOCIAL_MEDIA = gql`
+  mutation ImportTaskAttachmentAsSocialMedia(
+    $taskId: ID!
+    $attachmentId: ID!
+    $workspaceId: ID
+  ) {
+    importTaskAttachmentAsSocialMedia(
+      taskId: $taskId
+      attachmentId: $attachmentId
+      workspaceId: $workspaceId
+    ) {
+      ...SocialPostMediaFields
+    }
+  }
+  ${SOCIAL_POST_MEDIA_FRAGMENT}
+`;
+
 // Vidéo : envoi en morceaux (chunkSize octets chacun, le dernier peut être
 // plus petit, index à partir de 0), puis préparation suivie par
 // socialPostMedia jusqu'à « ready » ou « failed ».
