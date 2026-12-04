@@ -258,6 +258,43 @@ export function getTextPlatforms(
   });
 }
 
+/**
+ * Premier commentaire publié par le compte juste après le post (hashtags,
+ * lien…) : fil Instagram, Facebook et LinkedIn ; jamais en story (pas de
+ * commentaires), ni sur X et TikTok (pas de commentaire par leur API).
+ * Même règle que l'API (socialPostRules.js).
+ */
+export const FIRST_COMMENT_PLATFORMS = ["instagram", "facebook", "linkedin"];
+export const FIRST_COMMENT_MAX_LENGTH = {
+  instagram: 2200,
+  facebook: 8000,
+  linkedin: 1250,
+};
+
+/** Réseaux choisis qui publieront le premier commentaire */
+export function getFirstCommentPlatforms(platforms, formats) {
+  return uniquePlatforms(platforms).filter(
+    (platform) =>
+      FIRST_COMMENT_PLATFORMS.includes(platform) &&
+      !isStoryFormat(formats, platform),
+  );
+}
+
+/**
+ * Limite la plus basse du premier commentaire parmi les réseaux qui le
+ * publient : { max, label, count, over }, null s'il n'y en a aucun.
+ */
+export function getFirstCommentLimit(text, platforms, formats) {
+  const targets = getFirstCommentPlatforms(platforms, formats);
+  if (targets.length === 0) return null;
+  const platform = targets.reduce((low, p) =>
+    FIRST_COMMENT_MAX_LENGTH[p] < FIRST_COMMENT_MAX_LENGTH[low] ? p : low,
+  );
+  const max = FIRST_COMMENT_MAX_LENGTH[platform];
+  const count = Array.from((text || "").trim()).length;
+  return { max, label: getPlatformLabel(platform), count, over: count > max };
+}
+
 /** Compte qui peut publier des stories (Instagram et Facebook en direct) */
 export function canAccountPostStory(account) {
   return !!account?.capabilities?.stories;
@@ -718,6 +755,7 @@ export function validateSocialPost({
   accounts,
   accountCount,
   content = "",
+  firstComment = "",
   media = [],
   formats = {},
   publishNow = false,
@@ -768,6 +806,15 @@ export function validateSocialPost({
       field: "content",
       code: "text_too_long",
       message: `Le texte dépasse la limite de ${textLimit.label} (${textLimit.count} / ${textLimit.max}).`,
+    });
+  }
+
+  const commentLimit = getFirstCommentLimit(firstComment, selected, formats);
+  if (commentLimit?.over) {
+    errors.push({
+      field: "firstComment",
+      code: "comment_too_long",
+      message: `Le premier commentaire dépasse la limite de ${commentLimit.label} (${commentLimit.count} / ${commentLimit.max}).`,
     });
   }
 
