@@ -72,6 +72,23 @@ describe("indisponibilités de l'équipe", () => {
     );
   });
 
+  it("nomme les jours bloqués de la prise de rendez-vous", () => {
+    const [segment] = daySegments(
+      [
+        {
+          start: local("2026-12-08", "09:00"),
+          end: local("2026-12-08", "14:00"),
+          allDay: false,
+          sources: ["booking"],
+        },
+      ],
+      local("2026-12-08"),
+    );
+    expect(memberDayTitle("Moi", [segment])).toBe(
+      "Moi indisponible : 9h–14h (jour bloqué de la prise de rendez-vous)",
+    );
+  });
+
   it("donne une couleur par membre, en boucle", () => {
     expect(availabilityColor(0)).toBe(availabilityColor(8));
     expect(availabilityColor(0)).not.toBe(availabilityColor(1));
