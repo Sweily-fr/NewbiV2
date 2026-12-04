@@ -2334,10 +2334,14 @@ export const organizationPlugin = organization({
           input: true,
           required: false,
         },
-        // Onboarding completion status
+        // Onboarding completion status. Écrit par le serveur seulement (fin
+        // d'onboarding après vérification de l'abonnement, webhook Stripe,
+        // création d'organisation) : `input: false` empêche un client de le
+        // poser lui-même via /api/auth/organization/update ou /create et de
+        // sauter ainsi l'inscription (SIRET, carte).
         onboardingCompleted: {
           type: "boolean",
-          input: true,
+          input: false,
           required: false,
         },
         // SIREN number
