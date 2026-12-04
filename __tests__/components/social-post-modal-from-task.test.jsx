@@ -6,6 +6,7 @@ const social = vi.hoisted(() => ({ value: null }));
 const mutations = vi.hoisted(() => ({
   upload: vi.fn(),
   uploadVideo: vi.fn(),
+  importTaskAttachment: vi.fn(),
   schedule: vi.fn(),
   update: vi.fn(),
 }));
@@ -17,6 +18,11 @@ vi.mock(
 vi.mock("@/src/hooks/useSocialPublishing", async (importOriginal) => ({
   ...(await importOriginal()),
   useConnectSocialAccount: () => ({ connect: vi.fn(), connecting: null }),
+  useBoardSocialAccountActions: () => ({
+    attach: vi.fn(async () => true),
+    detach: vi.fn(async () => true),
+    pendingId: null,
+  }),
 }));
 vi.mock("@/src/components/ui/sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -102,13 +108,10 @@ const TASK = {
 
 describe("fenêtre de programmation : tâche convertie en post", () => {
   it("reprend texte, échéance et photos, et programme sur la tâche", async () => {
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      blob: async () => new Blob([new Uint8Array(8)], { type: "image/jpeg" }),
-    }));
-    vi.stubGlobal("fetch", fetchMock);
-    mutations.upload.mockResolvedValue({
+    mutations.importTaskAttachment.mockResolvedValue({
       id: "m1",
+      kind: "image",
+      status: "ready",
       url: "https://api.newbi.fr/social-media/m1.jpg",
       width: 1080,
       height: 1080,
@@ -132,9 +135,13 @@ describe("fenêtre de programmation : tâche convertie en post", () => {
     // La tâche garde sa colonne : pas de choix de colonne
     expect(screen.queryByText("Placer la carte dans")).toBeNull();
     // Seule la photo est reprise (pas le PDF)
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(TASK.images[0].url);
-    expect(mutations.upload).toHaveBeenCalledTimes(1);
+    // Reprise par l'API (pas de téléchargement dans le navigateur)
+    expect(mutations.importTaskAttachment).toHaveBeenCalledTimes(1);
+    expect(mutations.importTaskAttachment.mock.calls[0].slice(0, 2)).toEqual([
+      "t1",
+      "i1",
+    ]);
+    expect(mutations.upload).not.toHaveBeenCalled();
 
     await act(async () => {
       fireEvent.click(
@@ -146,6 +153,27 @@ describe("fenêtre de programmation : tâche convertie en post", () => {
     expect(input.columnId).toBeUndefined();
     expect(input.mediaIds).toEqual(["m1"]);
     expect(input.scheduledFor).toBe(TASK.dueDate);
-    vi.unstubAllGlobals();
+  });
+
+  it("pièce jointe refusée par l'API : retirée, message de l'API affiché", async () => {
+    const { toast } = await import("@/src/components/ui/sonner");
+    mutations.importTaskAttachment.mockRejectedValue(
+      Object.assign(new Error("Image trop lourde (20 Mo maximum)."), {
+        graphQLErrors: [{ message: "Image trop lourde (20 Mo maximum)." }],
+      }),
+    );
+    await act(async () => {
+      render(
+        <SocialPostModal
+          open
+          onClose={vi.fn()}
+          post={null}
+          sourceTask={TASK}
+        />,
+      );
+    });
+    expect(mutations.importTaskAttachment).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("1 / 10")).toBeNull();
   });
 });

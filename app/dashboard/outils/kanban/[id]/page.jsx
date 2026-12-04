@@ -279,6 +279,7 @@ import { ConvertToInvoiceModal } from "./components/ConvertToInvoiceModal";
 import {
   SocialPostsProvider,
   ScheduleSocialPostButton,
+  BoardSocialAccountsButton,
 } from "./components/social/SocialPostsProvider";
 import { stripHtml } from "@/src/utils/kanbanHelpers";
 import { KanbanPageSkeleton } from "./components/KanbanPageSkeleton";
@@ -1979,6 +1980,7 @@ function KanbanBoardPageContent({ params }) {
                   disabled={isReadOnly}
                   title={readOnlyTooltip}
                 />
+                <BoardSocialAccountsButton />
 
                 {canCreateKanban && (
                   <Button

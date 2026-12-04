@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
-  fetchAttachmentFiles,
   getPostableAttachments,
+  isVideoAttachment,
   richTextToPlainText,
   taskDueDateToScheduleParts,
   taskToPostContent,
@@ -35,54 +35,19 @@ describe("conversion d'une tâche en post", () => {
     expect(taskDueDateToScheduleParts(null, now)).toBeNull();
   });
 
-  it("pièces jointes : photos acceptées et vidéos seulement", () => {
+  it("pièces jointes : photos acceptées et vidéos seulement, avec un identifiant", () => {
     const images = [
-      { url: "https://x/a.jpg", contentType: "image/jpeg", fileName: "a.jpg" },
-      {
-        url: "https://x/b.pdf",
-        contentType: "application/pdf",
-        fileName: "b.pdf",
-      },
-      {
-        url: "https://x/c.mov",
-        contentType: "video/quicktime",
-        fileName: "c.mov",
-      },
-      { url: "https://x/d.gif", contentType: "image/gif", fileName: "d.gif" },
+      { id: "1", contentType: "image/jpeg", fileName: "a.jpg" },
+      { id: "2", contentType: "application/pdf", fileName: "b.pdf" },
+      { id: "3", contentType: "video/quicktime", fileName: "c.mov" },
+      { id: "4", contentType: "image/gif", fileName: "d.gif" },
+      { contentType: "image/png", fileName: "sans-id.png" },
     ];
     expect(getPostableAttachments({ images }).map((i) => i.fileName)).toEqual([
       "a.jpg",
       "c.mov",
     ]);
-  });
-
-  it("téléchargement : fichiers obtenus et échecs comptés", async () => {
-    const fetchImpl = vi.fn(async (url) =>
-      url.includes("ko")
-        ? { ok: false }
-        : {
-            ok: true,
-            blob: async () => new Blob(["x"], { type: "image/png" }),
-          },
-    );
-    const { files, failed } = await fetchAttachmentFiles(
-      [
-        {
-          url: "https://x/ok.png",
-          contentType: "image/png",
-          fileName: "ok.png",
-        },
-        {
-          url: "https://x/ko.png",
-          contentType: "image/png",
-          fileName: "ko.png",
-        },
-      ],
-      fetchImpl,
-    );
-    expect(failed).toBe(1);
-    expect(files).toHaveLength(1);
-    expect(files[0].name).toBe("ok.png");
-    expect(files[0].type).toBe("image/png");
+    expect(isVideoAttachment(images[2])).toBe(true);
+    expect(isVideoAttachment(images[0])).toBe(false);
   });
 });

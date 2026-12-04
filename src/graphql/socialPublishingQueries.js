@@ -112,13 +112,16 @@ export const SOCIAL_POST_FRAGMENT = gql`
 `;
 
 export const GET_SOCIAL_PUBLISHING_STATUS = gql`
-  query GetSocialPublishingStatus($workspaceId: ID) {
-    socialPublishingStatus(workspaceId: $workspaceId) {
+  query GetSocialPublishingStatus($boardId: ID, $workspaceId: ID) {
+    socialPublishingStatus(boardId: $boardId, workspaceId: $workspaceId) {
       enabled
       platforms
       canManageAccounts
       canSchedule
       accounts {
+        ...SocialAccountFields
+      }
+      attachableAccounts {
         ...SocialAccountFields
       }
       connectors {
@@ -202,12 +205,47 @@ export const CONNECT_SOCIAL_ACCOUNT = gql`
     $platform: String!
     $connector: String
     $returnTo: String
+    $boardId: ID
     $workspaceId: ID
   ) {
     connectSocialAccount(
       platform: $platform
       connector: $connector
       returnTo: $returnTo
+      boardId: $boardId
+      workspaceId: $workspaceId
+    )
+  }
+`;
+
+// Comptes d'un tableau : ajouter un compte déjà connecté à l'espace, ou le
+// retirer du tableau (il reste connecté à l'espace)
+export const ATTACH_SOCIAL_ACCOUNT_TO_BOARD = gql`
+  mutation AttachSocialAccountToBoard(
+    $accountId: ID!
+    $boardId: ID!
+    $workspaceId: ID
+  ) {
+    attachSocialAccountToBoard(
+      accountId: $accountId
+      boardId: $boardId
+      workspaceId: $workspaceId
+    ) {
+      ...SocialAccountFields
+    }
+  }
+  ${SOCIAL_ACCOUNT_FRAGMENT}
+`;
+
+export const DETACH_SOCIAL_ACCOUNT_FROM_BOARD = gql`
+  mutation DetachSocialAccountFromBoard(
+    $accountId: ID!
+    $boardId: ID!
+    $workspaceId: ID
+  ) {
+    detachSocialAccountFromBoard(
+      accountId: $accountId
+      boardId: $boardId
       workspaceId: $workspaceId
     )
   }
@@ -231,6 +269,25 @@ export const REFRESH_SOCIAL_ACCOUNTS = gql`
 export const UPLOAD_SOCIAL_POST_MEDIA = gql`
   mutation UploadSocialPostMedia($file: Upload!, $workspaceId: ID) {
     uploadSocialPostMedia(file: $file, workspaceId: $workspaceId) {
+      ...SocialPostMediaFields
+    }
+  }
+  ${SOCIAL_POST_MEDIA_FRAGMENT}
+`;
+
+// Pièce jointe d'une tâche (TaskImage.id) reprise par l'API comme média de
+// post (« Convertir en post ») : photo prête, vidéo en « processing »
+export const IMPORT_TASK_ATTACHMENT_AS_SOCIAL_MEDIA = gql`
+  mutation ImportTaskAttachmentAsSocialMedia(
+    $taskId: ID!
+    $attachmentId: ID!
+    $workspaceId: ID
+  ) {
+    importTaskAttachmentAsSocialMedia(
+      taskId: $taskId
+      attachmentId: $attachmentId
+      workspaceId: $workspaceId
+    ) {
       ...SocialPostMediaFields
     }
   }
