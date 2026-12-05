@@ -1266,6 +1266,7 @@ export default function TransferPage() {
               files={displayFiles}
               formatSize={formatSize}
               previewFiles={lockedPreviewFiles}
+              allowPreview={transfer?.fileTransfer?.allowPreview !== false}
               previewWatermark={
                 transfer?.fileTransfer?.previewWatermark !== false
               }

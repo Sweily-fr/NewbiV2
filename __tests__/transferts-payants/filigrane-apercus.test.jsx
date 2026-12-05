@@ -143,6 +143,49 @@ describe("Page de paiement : aperçus avant paiement", () => {
     expect(
       screen.queryByRole("button", { name: "Voir l'aperçu de clip.mp4" }),
     ).toBeNull();
+    // Vidéo : tuile « aperçu après paiement »
+    expect(
+      screen.getByLabelText("clip.mp4 : aperçu disponible après paiement"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Aperçu après paiement")).toHaveLength(1);
+  });
+
+  it("aperçu de la 2e image : index dans la visionneuse, pas dans la liste", () => {
+    const onPreview = vi.fn();
+    const liste = [
+      files[2],
+      { id: "d", originalName: "b.png", mimeType: "image/png", size: 1 },
+    ];
+    render(
+      <TransferPaymentPanel
+        amount={25}
+        paymentMethods={["stripe"]}
+        files={liste}
+        previewFiles={[liste[1]]}
+        getPreviewSrc={() => "x"}
+        onPreview={onPreview}
+        onPay={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Voir l'aperçu de b.png" }),
+    );
+    expect(onPreview).toHaveBeenCalledWith(liste[1], 0);
+  });
+
+  it("aperçus désactivés par l'expéditeur : pas de bandeau", () => {
+    render(
+      <TransferPaymentPanel
+        amount={25}
+        paymentMethods={["stripe"]}
+        files={files}
+        previewFiles={[]}
+        allowPreview={false}
+        onPreview={vi.fn()}
+        onPay={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("Aperçu après paiement")).toBeNull();
   });
 
   it("sans filigrane : pas de mention", () => {

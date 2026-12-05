@@ -5,7 +5,11 @@ import {
   ChevronDown,
   CreditCard,
   Eye,
+  File as FileIcon,
+  FileArchive,
+  FileAudio,
   FileText,
+  FileVideo,
   Landmark,
   LoaderCircle,
   Lock,
@@ -79,6 +83,32 @@ export function isLockedPreviewable(file) {
   );
 }
 
+/** Icône d'un fichier sans aperçu avant paiement. */
+function lockedFileIcon(file) {
+  const type = String(file?.mimeType || "").toLowerCase();
+  const ext = fileExtension(file);
+  if (
+    type.startsWith("video/") ||
+    ["mp4", "mov", "m4v", "webm", "mkv", "avi", "ogv"].includes(ext)
+  ) {
+    return FileVideo;
+  }
+  if (
+    type.startsWith("audio/") ||
+    ["mp3", "wav", "m4a", "aac", "flac", "ogg"].includes(ext)
+  ) {
+    return FileAudio;
+  }
+  if (
+    type.includes("zip") ||
+    type.includes("compressed") ||
+    ["zip", "rar", "7z", "tar", "gz"].includes(ext)
+  ) {
+    return FileArchive;
+  }
+  return FileIcon;
+}
+
 /** Moyens proposés : un transfert antérieur (sans liste) se paie par carte. */
 export function normalizePaymentMethods(methods) {
   const list = Array.isArray(methods) && methods.length ? methods : ["stripe"];
@@ -133,6 +163,8 @@ export function TransferPaymentPanel({
   getPreviewSrc,
   onPreview,
   previewWatermark = true,
+  // Aperçus désactivés par l'expéditeur : pas de bandeau
+  allowPreview = true,
   onPay,
   processingProvider = null,
   // Virement annoncé par le destinataire (date), adresse masquée qui
@@ -163,6 +195,11 @@ export function TransferPaymentPanel({
   const hasBankDetails = Boolean(bankTransferDetails?.iban);
   const ids = useId();
   const delayId = (method) => `${ids}-${method}-delai`;
+  // Une tuile par fichier : aperçu (images, PDF) ou « après paiement »
+  const showPreviews = Boolean(onPreview) && allowPreview && files.length > 0;
+  const previewTiles = showPreviews
+    ? files.map((file) => ({ file, previewIndex: previewFiles.indexOf(file) }))
+    : [];
 
   const handleDeclare = async (event) => {
     event?.preventDefault?.();
@@ -235,12 +272,14 @@ export function TransferPaymentPanel({
         </div>
       )}
 
-      {/* Aperçus avant paiement (filigranés par défaut) */}
-      {previewFiles.length > 0 && onPreview && (
+      {/* Aperçus avant paiement (filigranés par défaut). Vidéo, audio,
+          archive… : tuile « aperçu après paiement », l'API ne sert pas
+          leur aperçu avant (il donnerait l'original) */}
+      {showPreviews && (
         <div className="mx-4 mb-4">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-gray-700">Aperçu</span>
-            {previewWatermark && (
+            {previewWatermark && previewFiles.length > 0 && (
               <span className="text-[11px] text-gray-500">
                 Filigrane retiré après paiement
               </span>
@@ -250,16 +289,33 @@ export function TransferPaymentPanel({
             className="flex gap-2 overflow-x-auto pb-1"
             aria-label="Aperçus des fichiers"
           >
-            {previewFiles.map((file, index) => {
+            {previewTiles.map(({ file, previewIndex }, index) => {
               const name = file.originalName || file.fileName;
+              const key = file.id || file.fileId || file.path || index;
+              if (previewIndex < 0) {
+                const Icon = lockedFileIcon(file);
+                return (
+                  <div
+                    key={key}
+                    className="flex h-20 w-20 flex-shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-1 text-center text-gray-400"
+                    title={`${name} : aperçu disponible après paiement`}
+                    aria-label={`${name} : aperçu disponible après paiement`}
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span className="text-[10px] leading-tight">
+                      Aperçu après paiement
+                    </span>
+                  </div>
+                );
+              }
               const src = isLockedPreviewImage(file)
                 ? getPreviewSrc?.(file)
                 : null;
               return (
                 <button
                   type="button"
-                  key={file.id || file.fileId || index}
-                  onClick={() => onPreview(file, index)}
+                  key={key}
+                  onClick={() => onPreview(file, previewIndex)}
                   className="group relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-100 cursor-pointer"
                   aria-label={`Voir l'aperçu de ${name}`}
                   title={name}
