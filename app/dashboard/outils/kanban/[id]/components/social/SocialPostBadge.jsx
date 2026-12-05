@@ -58,6 +58,26 @@ export const SocialPostBadge = memo(function SocialPostBadge({
   className,
 }) {
   const post = useTaskSocialPost(taskId);
+  return (
+    <SocialPostStatusBadge
+      post={post}
+      dueDate={dueDate}
+      variant={variant}
+      className={className}
+    />
+  );
+});
+
+/**
+ * Rendu du badge à partir d'un post déjà chargé (utilisé aussi par la page
+ * publique d'un tableau, qui n'a pas le SocialPostsProvider).
+ */
+export function SocialPostStatusBadge({
+  post,
+  dueDate,
+  variant = "full",
+  className,
+}) {
   if (!post) return null;
 
   const platforms = uniquePlatforms(
@@ -144,4 +164,4 @@ export const SocialPostBadge = memo(function SocialPostBadge({
       </TooltipContent>
     </Tooltip>
   );
-});
+}

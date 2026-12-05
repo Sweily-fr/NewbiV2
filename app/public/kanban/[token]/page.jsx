@@ -106,6 +106,7 @@ import {
   Play,
   FileText,
   Download,
+  Paperclip,
 } from "lucide-react";
 import {
   format,
@@ -123,6 +124,7 @@ import {
 import { fr } from "date-fns/locale";
 import { TimerDisplay } from "@/app/dashboard/outils/kanban/[id]/components/TimerDisplay";
 import { KanbanCalendarView } from "@/app/dashboard/outils/kanban/[id]/components/KanbanCalendarView";
+import { SocialPostStatusBadge } from "@/app/dashboard/outils/kanban/[id]/components/social/SocialPostBadge";
 import { BoardMembersLookupContext } from "@/src/hooks/useAssignedMembersInfo";
 import { createSearchMatcher } from "@/src/utils/search-text";
 import { sanitizeRichText } from "@/src/utils/sanitize-html";
@@ -1041,9 +1043,57 @@ function PublicAttachment({ attachment, index = 0, thumbClassName = "h-24" }) {
   );
 }
 
-// TaskCard Component - Style identique à l'interface utilisateur connecté
+// Couverture de carte : une image en priorité, sinon la première vidéo
+// (même règle que la carte de l'app, TaskCard.jsx).
+function getPublicCoverAttachment(images = []) {
+  const image = images.find((a) => getAttachmentKind(a) === "image");
+  if (image) return { attachment: image, isVideo: false };
+  const video = images.find((a) => getAttachmentKind(a) === "video");
+  if (video) return { attachment: video, isVideo: true };
+  return { attachment: null, isVideo: false };
+}
+
+const PUBLIC_PRIORITY_STYLES = {
+  high: { label: "Urgent", className: "text-red-500 fill-red-500" },
+  medium: { label: "Moyen", className: "text-yellow-500 fill-yellow-500" },
+  low: { label: "Faible", className: "text-green-500 fill-green-500" },
+};
+
+// Post réseaux sociaux de la page publique -> forme attendue par le badge de
+// l'app (formats story portés par les réglages Instagram / Facebook)
+function toBadgeSocialPost(publicPost) {
+  if (!publicPost) return null;
+  const targets = publicPost.targets || [];
+  const storyFor = (platform) =>
+    targets.some((t) => t.platform === platform && t.format === "story")
+      ? { format: "story" }
+      : null;
+  return {
+    status: publicPost.status,
+    scheduledFor: publicPost.scheduledFor,
+    media: publicPost.hasVideo ? [{ kind: "video" }] : [],
+    targets,
+    instagramSettings: storyFor("instagram"),
+    facebookSettings: storyFor("facebook"),
+  };
+}
+
+// Case vide affichée quand un champ n'est pas renseigné, comme dans l'app
+function EmptyFieldSlot({ icon: Icon }) {
+  return (
+    <span className="inline-flex items-center justify-center h-6 w-6 rounded-sm border border-input bg-background text-muted-foreground">
+      <Icon className="h-3 w-3 text-[#8D8D8D]" />
+    </span>
+  );
+}
+
+// TaskCard Component - Rendu identique à la carte de l'app (TaskCard.jsx),
+// en lecture seule
 function PublicTaskCard({ task, onEdit }) {
-  const [showDescPopover, setShowDescPopover] = useState(false);
+  const cover = useMemo(
+    () => getPublicCoverAttachment(task.images || []),
+    [task.images],
+  );
   const checklistProgress = useMemo(() => {
     if (!task.checklist?.length) return { completed: 0, total: 0 };
     return {
@@ -1052,141 +1102,191 @@ function PublicTaskCard({ task, onEdit }) {
     };
   }, [task.checklist]);
 
+  const dueDate = useMemo(() => {
+    if (!task.dueDate) return null;
+    const d = new Date(task.dueDate);
+    return isNaN(d.getTime()) ? null : d;
+  }, [task.dueDate]);
+
+  const priority =
+    task.priority && task.priority !== "none"
+      ? PUBLIC_PRIORITY_STYLES[task.priority.toLowerCase()] ||
+        PUBLIC_PRIORITY_STYLES.low
+      : null;
+  const attachmentCount = task.images?.length || 0;
+  const socialPost = useMemo(
+    () => toBadgeSocialPost(task.socialPost),
+    [task.socialPost],
+  );
+
   return (
     <div
       onClick={() => onEdit(task)}
-      className="bg-card text-card-foreground rounded-lg border border-border p-3 sm:p-4 shadow-xs hover:shadow-sm hover:bg-accent/10 flex flex-col cursor-pointer transition-opacity"
+      className="relative group/card bg-card text-card-foreground rounded-xl border border-border shadow-xs hover:shadow-sm cursor-pointer flex flex-col transition-all overflow-clip"
     >
-      {/* En-tête avec titre */}
-      <div className="flex items-start justify-between">
-        <div className="flex-1 min-w-0">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <h4 className="font-medium text-sm text-foreground line-clamp-2">
-                {task.title}
-              </h4>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="max-w-xs">
-              {task.title}
-            </TooltipContent>
-          </Tooltip>
-        </div>
-      </div>
-
-      {/* Pied de carte - Organisé sur 2 lignes */}
-      <div className="mt-auto pt-2 sm:pt-3 space-y-1.5">
-        {/* Ligne 1: Icônes (description, checklist) */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {/* Icône description avec Popover */}
-          {task.description && (
-            <Popover open={showDescPopover} onOpenChange={setShowDescPopover}>
-              <PopoverTrigger asChild>
-                <div
-                  className="cursor-pointer text-muted-foreground/70 hover:text-foreground transition-colors"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowDescPopover(!showDescPopover);
-                  }}
-                >
-                  <AlignLeft className="h-4 w-4" />
-                </div>
-              </PopoverTrigger>
-              <PopoverContent className="w-80" side="top">
-                <div className="space-y-2">
-                  <h4 className="font-medium text-sm">Description</h4>
-                  <div
-                    className="text-sm text-muted-foreground whitespace-pre-wrap break-words prose prose-sm max-w-none"
-                    dangerouslySetInnerHTML={{
-                      __html: sanitizeRichText(task.description),
-                    }}
-                  />
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
-
-          {/* Checklist */}
-          {checklistProgress.total > 0 && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div className="flex items-center gap-0.5">
-                  <CheckCircle className="h-3.5 w-3.5" />
-                  <span>
-                    {checklistProgress.completed}/{checklistProgress.total}
-                  </span>
-                </div>
-              </TooltipTrigger>
-              <TooltipContent side="top">
-                Checklist: {checklistProgress.completed}/
-                {checklistProgress.total}
-              </TooltipContent>
-            </Tooltip>
-          )}
-
-          {/* Claude est en train de répondre */}
-          <ClaudeWorkingBadge claudeWorkingSince={task.claudeWorkingSince} />
-          <ClaudeCodingBadge claudeCodingSince={task.claudeCodingSince} />
-        </div>
-
-        {/* Ligne 2: Timer + Avatar + Date d'échéance + Priorité */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-          {/* Timer Display */}
-          <TimerDisplay timeTracking={task.timeTracking} />
-
-          {/* Membres assignés */}
-          {task.assignedMembers?.length > 0 && (
-            <AvatarGroup users={task.assignedMembers} max={2} size="xs" />
-          )}
-
-          {/* Date d'échéance */}
-          {task.dueDate &&
-            (() => {
-              try {
-                const d = new Date(task.dueDate);
-                if (isNaN(d.getTime())) return null;
-                return (
-                  <Badge
-                    variant="outline"
-                    className="inline-flex items-center gap-1 py-1 px-2.5 text-xs font-medium rounded-md text-muted-foreground"
-                  >
-                    <Calendar className="h-4 w-4" />
-                    <span>
-                      {d.toLocaleDateString("fr-FR", {
-                        day: "numeric",
-                        month: "short",
-                      })}
-                    </span>
-                  </Badge>
-                );
-              } catch {
-                return null;
-              }
-            })()}
-
-          {/* Priorité */}
-          {task.priority && task.priority !== "none" && (
-            <Badge
-              variant="outline"
-              className="inline-flex items-center gap-1 py-1 px-2.5 text-xs font-medium rounded-md text-muted-foreground"
-            >
-              <Flag
-                className={`h-4 w-4 ${
-                  task.priority.toLowerCase() === "high"
-                    ? "text-red-500 fill-red-500"
-                    : task.priority.toLowerCase() === "medium"
-                      ? "text-yellow-500 fill-yellow-500"
-                      : "text-green-500 fill-green-500"
-                }`}
+      {/* Couverture - première image, sinon première vidéo */}
+      {cover.attachment && (
+        <div className="relative w-full h-32 overflow-hidden group/cover bg-black">
+          {cover.isVideo ? (
+            <>
+              <video
+                src={cover.attachment.url}
+                className="w-full h-full object-cover select-none"
+                muted
+                playsInline
+                preload="metadata"
               />
-              <span>
-                {task.priority.toLowerCase() === "high"
-                  ? "Urgent"
-                  : task.priority.toLowerCase() === "medium"
-                    ? "Moyen"
-                    : "Faible"}
-              </span>
-            </Badge>
+              <div className="absolute inset-0 bg-black/20 group-hover/cover:bg-black/30 transition-colors flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center">
+                  <Play className="h-5 w-5 text-black fill-black ml-0.5" />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <img
+                src={cover.attachment.url}
+                alt={cover.attachment.fileName || "Image de la tâche"}
+                className="w-full h-full object-cover select-none"
+                loading="lazy"
+                draggable="false"
+              />
+              <div className="absolute inset-0 bg-black/0 group-hover/cover:bg-black/20 transition-colors flex items-center justify-center">
+                <ZoomIn className="h-6 w-6 text-white opacity-0 group-hover/cover:opacity-100 transition-opacity drop-shadow-md" />
+              </div>
+            </>
           )}
+        </div>
+      )}
+
+      {/* Contenu avec padding */}
+      <div className="px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col flex-1">
+        {/* Titre */}
+        <h4
+          className="font-medium text-sm text-foreground truncate"
+          title={task.title}
+        >
+          {task.title}
+        </h4>
+
+        {/* Pied de carte - Organisé sur 2 lignes */}
+        <div className="mt-auto pt-2 sm:pt-3 space-y-1.5">
+          {/* Ligne 1: Icônes (description, pièces jointes, checklist) */}
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {/* Post réseaux sociaux (rien si la carte n'en a pas) */}
+            <SocialPostStatusBadge post={socialPost} dueDate={task.dueDate} />
+
+            {/* Icône description */}
+            {task.description && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <div
+                    className="text-muted-foreground/70 hover:text-foreground transition-colors cursor-pointer"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <AlignLeft className="h-3 w-3" />
+                  </div>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-80 p-3"
+                  side="right"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="space-y-1">
+                    <h4 className="font-medium text-sm">Description</h4>
+                    <div
+                      className="text-sm text-muted-foreground break-words line-clamp-8 whitespace-pre-wrap [&_b]:font-bold [&_i]:italic [&_u]:underline [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4"
+                      dangerouslySetInnerHTML={{
+                        __html: sanitizeRichText(task.description),
+                      }}
+                    />
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+
+            {/* Pièces jointes */}
+            {attachmentCount > 0 && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center gap-0.5">
+                    <Paperclip className="h-3.5 w-3.5" />
+                    <span>{attachmentCount}</span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {attachmentCount} pièce{attachmentCount > 1 ? "s" : ""} jointe
+                  {attachmentCount > 1 ? "s" : ""}
+                </TooltipContent>
+              </Tooltip>
+            )}
+
+            {/* Checklist */}
+            {checklistProgress.total > 0 && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center gap-0.5">
+                    <CheckCircle className="h-3.5 w-3.5" />
+                    <span>
+                      {checklistProgress.completed}/{checklistProgress.total}
+                    </span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  Checklist: {checklistProgress.completed}/
+                  {checklistProgress.total}
+                </TooltipContent>
+              </Tooltip>
+            )}
+
+            {/* Claude est en train de répondre */}
+            <ClaudeWorkingBadge claudeWorkingSince={task.claudeWorkingSince} />
+            <ClaudeCodingBadge claudeCodingSince={task.claudeCodingSince} />
+          </div>
+
+          {/* Ligne 2: Timer + Avatar + Date d'échéance + Priorité */}
+          <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
+            {/* Timer Display */}
+            <TimerDisplay timeTracking={task.timeTracking} />
+
+            {/* Membres assignés */}
+            {task.assignedMembers?.length > 0 ? (
+              <AvatarGroup users={task.assignedMembers} max={2} size="xs" />
+            ) : (
+              <EmptyFieldSlot icon={Users} />
+            )}
+
+            {/* Date d'échéance */}
+            {dueDate ? (
+              <Badge
+                variant="outline"
+                className="inline-flex items-center gap-1 py-1 px-2.5 text-xs font-medium rounded-md text-muted-foreground"
+              >
+                <Calendar className="h-4 w-4" />
+                <span>
+                  {dueDate.toLocaleDateString("fr-FR", {
+                    day: "numeric",
+                    month: "short",
+                  })}
+                </span>
+              </Badge>
+            ) : (
+              <EmptyFieldSlot icon={Calendar} />
+            )}
+
+            {/* Priorité */}
+            {priority ? (
+              <Badge
+                variant="outline"
+                className="inline-flex items-center gap-1 py-1 px-2.5 text-xs font-medium rounded-md text-muted-foreground"
+              >
+                <Flag className={`h-4 w-4 ${priority.className}`} />
+                <span>{priority.label}</span>
+              </Badge>
+            ) : (
+              <EmptyFieldSlot icon={Flag} />
+            )}
+          </div>
         </div>
       </div>
     </div>
