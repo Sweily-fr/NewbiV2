@@ -4,6 +4,12 @@ import { useId, useState } from "react";
 import {
   ChevronDown,
   CreditCard,
+  Eye,
+  File as FileIcon,
+  FileArchive,
+  FileAudio,
+  FileText,
+  FileVideo,
   Landmark,
   LoaderCircle,
   Lock,
@@ -40,6 +46,68 @@ export const BANK_TRANSFER_DELAY =
 
 // Contrôle de forme seulement : l'API vérifie l'adresse
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Fichiers dont l'API sert un aperçu avant le paiement (filigrané ou net,
+// selon le choix de l'expéditeur) : images et PDF
+const LOCKED_PREVIEW_IMAGE_EXTS = [
+  "jpg",
+  "jpeg",
+  "png",
+  "gif",
+  "webp",
+  "tif",
+  "tiff",
+  "avif",
+  "heic",
+  "heif",
+];
+
+const fileExtension = (file) =>
+  (file?.originalName || file?.fileName || "").split(".").pop()?.toLowerCase();
+
+/** Image dont un aperçu est servi avant le paiement. */
+export function isLockedPreviewImage(file) {
+  if (!file || file.isZipEntry) return false;
+  const type = String(file.mimeType || "").toLowerCase();
+  if (type.startsWith("image/") && !type.includes("photoshop")) return true;
+  return LOCKED_PREVIEW_IMAGE_EXTS.includes(fileExtension(file));
+}
+
+/** Image ou PDF dont un aperçu est servi avant le paiement. */
+export function isLockedPreviewable(file) {
+  if (!file || file.isZipEntry) return false;
+  return (
+    isLockedPreviewImage(file) ||
+    String(file.mimeType || "").toLowerCase() === "application/pdf" ||
+    fileExtension(file) === "pdf"
+  );
+}
+
+/** Icône d'un fichier sans aperçu avant paiement. */
+function lockedFileIcon(file) {
+  const type = String(file?.mimeType || "").toLowerCase();
+  const ext = fileExtension(file);
+  if (
+    type.startsWith("video/") ||
+    ["mp4", "mov", "m4v", "webm", "mkv", "avi", "ogv"].includes(ext)
+  ) {
+    return FileVideo;
+  }
+  if (
+    type.startsWith("audio/") ||
+    ["mp3", "wav", "m4a", "aac", "flac", "ogg"].includes(ext)
+  ) {
+    return FileAudio;
+  }
+  if (
+    type.includes("zip") ||
+    type.includes("compressed") ||
+    ["zip", "rar", "7z", "tar", "gz"].includes(ext)
+  ) {
+    return FileArchive;
+  }
+  return FileIcon;
+}
 
 /** Moyens proposés : un transfert antérieur (sans liste) se paie par carte. */
 export function normalizePaymentMethods(methods) {
@@ -89,6 +157,14 @@ export function TransferPaymentPanel({
   message,
   files = [],
   formatSize = (bytes) => `${bytes || 0} o`,
+  // Aperçus avant paiement (images, PDF) : fichiers, adresse de l'aperçu,
+  // ouverture dans la visionneuse, filigrane posé par l'API ou non
+  previewFiles = [],
+  getPreviewSrc,
+  onPreview,
+  previewWatermark = true,
+  // Aperçus désactivés par l'expéditeur : pas de bandeau
+  allowPreview = true,
   onPay,
   processingProvider = null,
   // Virement annoncé par le destinataire (date), adresse masquée qui
@@ -119,6 +195,11 @@ export function TransferPaymentPanel({
   const hasBankDetails = Boolean(bankTransferDetails?.iban);
   const ids = useId();
   const delayId = (method) => `${ids}-${method}-delai`;
+  // Une tuile par fichier : aperçu (images, PDF) ou « après paiement »
+  const showPreviews = Boolean(onPreview) && allowPreview && files.length > 0;
+  const previewTiles = showPreviews
+    ? files.map((file) => ({ file, previewIndex: previewFiles.indexOf(file) }))
+    : [];
 
   const handleDeclare = async (event) => {
     event?.preventDefault?.();
@@ -188,6 +269,80 @@ export function TransferPaymentPanel({
           <p className="whitespace-pre-wrap break-words text-sm text-gray-600">
             {message}
           </p>
+        </div>
+      )}
+
+      {/* Aperçus avant paiement (filigranés par défaut). Vidéo, audio,
+          archive… : tuile « aperçu après paiement », l'API ne sert pas
+          leur aperçu avant (il donnerait l'original) */}
+      {showPreviews && (
+        <div className="mx-4 mb-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-gray-700">Aperçu</span>
+            {previewWatermark && previewFiles.length > 0 && (
+              <span className="text-[11px] text-gray-500">
+                Filigrane retiré après paiement
+              </span>
+            )}
+          </div>
+          <div
+            className="flex gap-2 overflow-x-auto pb-1"
+            aria-label="Aperçus des fichiers"
+          >
+            {previewTiles.map(({ file, previewIndex }, index) => {
+              const name = file.originalName || file.fileName;
+              const key = file.id || file.fileId || file.path || index;
+              if (previewIndex < 0) {
+                const Icon = lockedFileIcon(file);
+                return (
+                  <div
+                    key={key}
+                    className="flex h-20 w-20 flex-shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-1 text-center text-gray-400"
+                    title={`${name} : aperçu disponible après paiement`}
+                    aria-label={`${name} : aperçu disponible après paiement`}
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span className="text-[10px] leading-tight">
+                      Aperçu après paiement
+                    </span>
+                  </div>
+                );
+              }
+              const src = isLockedPreviewImage(file)
+                ? getPreviewSrc?.(file)
+                : null;
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  onClick={() => onPreview(file, previewIndex)}
+                  className="group relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-100 cursor-pointer"
+                  aria-label={`Voir l'aperçu de ${name}`}
+                  title={name}
+                >
+                  {src ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={src}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-gray-400">
+                      <FileText className="h-6 w-6" />
+                      <span className="w-full truncate text-[10px]">
+                        {name}
+                      </span>
+                    </span>
+                  )}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/30">
+                    <Eye className="h-5 w-5 text-white opacity-0 transition-opacity group-hover:opacity-100" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

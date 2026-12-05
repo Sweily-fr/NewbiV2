@@ -369,6 +369,8 @@ export const GET_TRANSFER_BY_LINK = gql`
         passwordProtected
         allowPreview
         hasWatermark
+        # Transfert payant : aperçus filigranés jusqu'au paiement
+        previewWatermark
       }
     }
   }

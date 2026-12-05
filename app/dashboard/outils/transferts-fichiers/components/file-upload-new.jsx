@@ -162,6 +162,9 @@ export default function FileUploadNew({
     // Moyens proposés au destinataire : stripe | sumup | paypal |
     // bank_transfer
     paymentMethods: [],
+    // Aperçus filigranés jusqu'au paiement (désactivable pour un client de
+    // confiance)
+    previewWatermark: true,
     recipientEmail: "",
     message: "",
     // Nouvelles options
@@ -769,6 +772,7 @@ export default function FileUploadNew({
                   connectionsLoading={payment.loading}
                   availableMethods={usablePaymentMethods}
                   watermarkEnabled={Boolean(transferOptions.applyWatermark)}
+                  files={selectedFiles}
                   canManageConnections={canManageConnections}
                   isConnectingStripe={payment.isConnectingStripe}
                   onConnectStripe={async () => {
@@ -954,7 +958,7 @@ export default function FileUploadNew({
                   </Label>
                   <p className="text-xs text-muted-foreground">
                     {paymentRequested
-                      ? "Non disponible avec un paiement demandé : votre client doit pouvoir télécharger les originaux."
+                      ? "Avec un paiement demandé, le filigrane des aperçus se règle dans la section Paiement."
                       : "Ajouter un filigrane sur les images et PDFs"}
                   </p>
                 </div>

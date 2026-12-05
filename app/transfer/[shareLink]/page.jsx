@@ -34,6 +34,7 @@ import {
   PdfPreview,
 } from "./components";
 import { requestTransferPasswordAccess } from "./components/password-screen";
+import { isLockedPreviewable } from "./components/transfer-payment-panel";
 
 // Déclenche un téléchargement natif : la réponse étant une pièce jointe
 // (Content-Disposition: attachment), le navigateur garde la page affichée
@@ -963,9 +964,17 @@ export default function TransferPage() {
   };
 
   // Fonction pour naviguer entre les fichiers dans le drawer
+  // Transfert payant pas encore payé : la visionneuse ne parcourt que les
+  // fichiers dont un aperçu est servi avant paiement (images, PDF)
+  const lockedPreviewFiles =
+    paymentLocked && transfer?.fileTransfer?.allowPreview !== false
+      ? displayFiles.filter(isLockedPreviewable)
+      : [];
+  const drawerFiles = paymentLocked ? lockedPreviewFiles : displayFiles;
+
   const handlePreviewNavigate = (newIndex) => {
-    if (newIndex >= 0 && newIndex < displayFiles.length) {
-      openPreview(displayFiles[newIndex], newIndex);
+    if (newIndex >= 0 && newIndex < drawerFiles.length) {
+      openPreview(drawerFiles[newIndex], newIndex);
     }
   };
 
@@ -1168,12 +1177,14 @@ export default function TransferPage() {
       {/* Drawer de prévisualisation */}
       <FilePreviewDrawer
         file={previewFile}
-        files={displayFiles}
+        files={drawerFiles}
         currentIndex={previewFileIndex}
         onClose={() => setPreviewFile(null)}
         onDownload={downloadSingleFile}
         onNavigate={handlePreviewNavigate}
-        hasWatermark={transfer?.fileTransfer?.hasWatermark}
+        // Pas de téléchargement : filigrane (lecture seule) ou paiement
+        // pas encore reçu
+        hasWatermark={transfer?.fileTransfer?.hasWatermark || paymentLocked}
         isDownloading={
           isBulkDownloading ||
           downloadProgressMap[
@@ -1254,6 +1265,15 @@ export default function TransferPage() {
               message={transferMessage}
               files={displayFiles}
               formatSize={formatSize}
+              previewFiles={lockedPreviewFiles}
+              allowPreview={transfer?.fileTransfer?.allowPreview !== false}
+              previewWatermark={
+                transfer?.fileTransfer?.previewWatermark !== false
+              }
+              getPreviewSrc={(file) =>
+                `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "")}/api/files/preview/${transfer?.fileTransfer?.id}/${file.fileId || file.id}${buildFileAuthQuery()}`
+              }
+              onPreview={openPreview}
               onPay={(provider) =>
                 initiatePayment(transfer?.fileTransfer?.id, accessKey, provider)
               }
