@@ -89,7 +89,18 @@ export function DeactivateAccountModal({ isOpen, onClose, userEmail }) {
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {/* La fenêtre est rendue dans le formulaire des Paramètres (portail,
+            mais l'événement React remonte l'arbre des composants) : sans
+            stopPropagation, valider la désactivation enregistrait aussi les
+            Paramètres, et leur setActive partait pendant la fermeture des
+            sessions (500 sur /api/auth/organization/set-active). */}
+        <form
+          onSubmit={(event) => {
+            event.stopPropagation();
+            return handleSubmit(onSubmit)(event);
+          }}
+          className="space-y-6"
+        >
           <div className="space-y-2 gap-2">
             <Label htmlFor="email" className="text-sm font-medium">
               Tapez votre adresse e-mail pour confirmer.
