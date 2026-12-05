@@ -140,6 +140,10 @@ const cspValue = [
 // site garde DENY. Jamais indexées.
 const bookingCspValue = `${cspValue}; frame-ancestors *`;
 
+// Le reste du site n'est intégrable nulle part : frame-ancestors 'none' double
+// X-Frame-Options: DENY, que les navigateurs récents délaissent pour la CSP.
+const siteCspValue = `${cspValue}; frame-ancestors 'none'`;
+
 // Versions WebP allégées des images des pages publiques (10/11/2026), créées à
 // côté des PNG/JPG d'origine, qui restent en place : les e-mails et l'app
 // mobile pointent sur certains d'entre eux par URL absolue. Seuls ces fichiers
@@ -259,10 +263,6 @@ const nextConfig = {
         value: "strict-origin-when-cross-origin",
       },
       {
-        key: "X-XSS-Protection",
-        value: "1; mode=block",
-      },
-      {
         key: "Strict-Transport-Security",
         value: "max-age=63072000; includeSubDomains; preload",
       },
@@ -320,7 +320,7 @@ const nextConfig = {
           ...securityHeaders,
           {
             key: cspHeaderKey,
-            value: cspValue,
+            value: siteCspValue,
           },
         ],
       },
