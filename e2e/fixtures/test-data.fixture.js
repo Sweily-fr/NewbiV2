@@ -2,10 +2,18 @@
  * Test data fixtures for E2E tests.
  * Contains sample objects that match the application's data models.
  */
+import { requireEnv } from "../helpers.js";
 
+// Aucun identifiant en dur ici : le compte de test vient de TEST_USER_EMAIL
+// et TEST_USER_PASSWORD (.env.test ou secrets de la CI), lus à l'usage pour
+// que l'import du fichier ne les exige pas.
 export const TEST_USER = {
-  email: process.env.TEST_USER_EMAIL || 'luffy32291@gmail.com',
-  password: process.env.TEST_USER_PASSWORD || 'Test1234',
+  get email() {
+    return requireEnv("TEST_USER_EMAIL");
+  },
+  get password() {
+    return requireEnv("TEST_USER_PASSWORD");
+  },
   name: 'Test User',
 };
 

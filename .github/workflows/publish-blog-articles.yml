@@ -62,7 +62,7 @@ jobs:
       HUSKY: "0"
     steps:
       - name: Checkout repository (main)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           fetch-depth: 0
@@ -97,7 +97,7 @@ jobs:
           echo "pr=$PR" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "npm"
@@ -105,7 +105,7 @@ jobs:
       # Python n'est utile qu'avec une clé OpenAI, mais l'installation coûte
       # quelques secondes : on la garde inconditionnelle pour rester simple.
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
@@ -120,22 +120,31 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.NEWBI_ACCESS_KEY }}
           PYTHONUNBUFFERED: "1"
+          # Entrées du lancement manuel passées par l'environnement : écrites
+          # directement dans le script, elles y seraient exécutées comme du shell.
+          COUNT: ${{ github.event.inputs.count }}
+          FORCE_IMAGES: ${{ github.event.inputs.force_images }}
+          IMAGES_ONLY: ${{ github.event.inputs.images_only }}
         run: |
+          if ! [[ "$COUNT" =~ ^[0-9]*$ ]]; then
+            echo "::error::Nombre d'articles invalide : $COUNT"
+            exit 1
+          fi
           FLAGS=""
-          if [ "${{ github.event.inputs.force_images }}" = "true" ]; then
+          if [ "$FORCE_IMAGES" = "true" ]; then
             FLAGS="$FLAGS --force-images"
           fi
           if [ -z "$OPENAI_API_KEY" ]; then
             echo "OPENAI_API_KEY absent : publication sans images (--skip-images)."
             FLAGS="$FLAGS --skip-images"
           fi
-          if [ "${{ github.event.inputs.images_only }}" = "true" ]; then
+          if [ "$IMAGES_ONLY" = "true" ]; then
             node scripts/publish-articles.js --images-only $FLAGS
           else
             # Sans nombre, le script publie tout ce qui est dû (date planifiée
             # atteinte) : 2 par jour ouvré en régime normal, le retard complet
             # après un incident.
-            node scripts/publish-articles.js ${{ github.event.inputs.count }} $FLAGS
+            node scripts/publish-articles.js $COUNT $FLAGS
           fi
 
       - name: Commit et PR de publication vers main

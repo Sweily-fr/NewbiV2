@@ -5,7 +5,8 @@ services:
     image: mongo:latest
     container_name: mongodb-27020
     ports:
-      - "27020:27017"
+      # Écoute locale seulement : cette base de développement n'a pas de mot de passe
+      - "127.0.0.1:27020:27017"
     volumes:
       - mongodb_data_27020:/data/db
     environment:
