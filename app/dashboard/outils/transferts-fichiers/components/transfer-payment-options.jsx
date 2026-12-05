@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/src/components/ui/select";
 import { cn } from "@/src/lib/utils";
+import { TransferPreviewWatermark } from "./transfer-preview-watermark";
 
 // Devises acceptées par l'API (TRANSFER_PAYMENT_CURRENCIES)
 export const TRANSFER_PAYMENT_CURRENCIES = [
@@ -82,6 +83,8 @@ export function TransferPaymentOptions({
   connectionsLoading = false,
   availableMethods = [],
   watermarkEnabled = false,
+  // Fichiers choisis ({ id, file }) : aperçu avec / sans filigrane
+  files = [],
   canManageConnections = true,
   onConnectStripe,
   isConnectingStripe = false,
@@ -249,6 +252,12 @@ export function TransferPaymentOptions({
               </p>
             )}
           </div>
+
+          <TransferPreviewWatermark
+            enabled={value.previewWatermark !== false}
+            onChange={(checked) => onChange({ previewWatermark: checked })}
+            files={files}
+          />
 
           <p className="text-xs text-muted-foreground">
             L&apos;argent arrive directement sur votre compte. Newbi ne prend

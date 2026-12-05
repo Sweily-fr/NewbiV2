@@ -220,6 +220,7 @@ const TRANSFERT = {
   passwordProtected: false,
   allowPreview: true,
   hasWatermark: false,
+  previewWatermark: true,
 };
 
 function PageDePaiement({ onChange }) {

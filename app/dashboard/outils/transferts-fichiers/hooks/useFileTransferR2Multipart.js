@@ -364,6 +364,11 @@ export const useFileTransferR2Multipart = (refetchTransfers) => {
           Array.isArray(transferOptions.paymentMethods)
             ? { paymentMethods: transferOptions.paymentMethods }
             : {}),
+          // Transfert payant : aperçus filigranés jusqu'au paiement, sauf
+          // si l'expéditeur l'a désactivé (client de confiance)
+          ...(transferOptions.isPaymentRequired
+            ? { previewWatermark: transferOptions.previewWatermark !== false }
+            : {}),
           recipientEmail: transferOptions.recipientEmail || null,
           message: transferOptions.message || "",
           // Nouvelles options
