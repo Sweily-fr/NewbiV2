@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ExternalLink,
   Loader2,
+  MessageCircle,
   Music,
   Pencil,
   Play,
@@ -257,10 +258,26 @@ export function SocialPostSection({ taskId, dueDate }) {
                   <span>{target.errorMessage}</span>
                 </p>
               )}
+              {target.status === "published" && target.firstCommentError && (
+                <p className="flex items-start gap-1.5 pl-6 text-xs text-amber-600">
+                  <AlertCircle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
+                  <span>{target.firstCommentError}</span>
+                </p>
+              )}
             </li>
           );
         })}
       </ul>
+
+      {post.firstComment && (
+        <p className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
+          <MessageCircle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
+          <span className="line-clamp-2 whitespace-pre-line">
+            Premier commentaire :{" "}
+            <span className="text-foreground">{post.firstComment}</span>
+          </span>
+        </p>
+      )}
 
       {soundLines.length > 0 && (
         <div className="space-y-1">

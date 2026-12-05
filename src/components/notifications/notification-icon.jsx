@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   AtSign,
   CalendarClock,
+  Contact,
   CreditCard,
   FileText,
   HardDrive,
@@ -59,6 +60,7 @@ const TYPE_ICONS = {
   DOCUMENT_IMPORTED: { icon: FileText, tone: "brand" },
   SOCIAL_POST_PUBLISHED: { icon: SquareKanban, tone: "brand" },
   SOCIAL_POST_FAILED: { icon: SquareKanban, tone: "danger" },
+  CLIENT_UPDATED: { icon: Contact, tone: "brand" },
 };
 
 const TONES = {
@@ -80,6 +82,7 @@ const ACTOR_TYPES = new Set([
   "DOCUMENT_SHARED",
   "MEMBER_JOINED",
   "ACCESS_REQUESTED",
+  "CLIENT_UPDATED",
 ]);
 
 function ErrorBadge() {

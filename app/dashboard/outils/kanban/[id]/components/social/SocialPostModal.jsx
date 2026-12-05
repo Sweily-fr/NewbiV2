@@ -77,6 +77,8 @@ import {
   formatVideoDuration,
   getAccountConnectorKey,
   getDefaultScheduleParts,
+  getFirstCommentLimit,
+  getFirstCommentPlatforms,
   getMaxImages,
   getParisToday,
   getPlatformLabel,
@@ -1053,6 +1055,7 @@ export function SocialPostModal({
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [content, setContent] = useState("");
+  const [firstComment, setFirstComment] = useState("");
   const [media, setMedia] = useState([]);
   const [whenMode, setWhenMode] = useState("schedule");
   const [date, setDate] = useState("");
@@ -1104,6 +1107,7 @@ export function SocialPostModal({
         (post.targets || []).map((t) => t.accountId).filter(Boolean),
       );
       setContent(post.content || "");
+      setFirstComment(post.firstComment || "");
       setMedia((post.media || []).filter((m) => m?.id).map(toMediaItem));
       setWhenMode("schedule");
       setDate(parts.date);
@@ -1148,6 +1152,7 @@ export function SocialPostModal({
       setConvertTaskId(String(sourceTask.id));
       setSelectedIds(activeIds.size === 1 ? [...activeIds] : []);
       setContent(taskToPostContent(sourceTask));
+      setFirstComment("");
       setMedia([]);
       setWhenMode("schedule");
       setDate(due?.date || defaults.date);
@@ -1166,6 +1171,7 @@ export function SocialPostModal({
         (draft.accountIds || []).filter((id) => activeIds.has(id)),
       );
       setContent(draft.content || "");
+      setFirstComment(draft.firstComment || "");
       setMedia(
         (draft.media || []).filter((m) => m?.id && m?.url).map(toMediaItem),
       );
@@ -1185,6 +1191,7 @@ export function SocialPostModal({
       // Un seul compte connecté : choisi d'office
       setSelectedIds(activeIds.size === 1 ? [...activeIds] : []);
       setContent("");
+      setFirstComment("");
       setMedia([]);
       setWhenMode("schedule");
       setDate(defaults.date);
@@ -1302,6 +1309,7 @@ export function SocialPostModal({
         accounts: selectedAccounts,
         accountCount: selectedAccounts.length,
         content,
+        firstComment,
         media: rulesMedia,
         formats: activeFormats,
         publishNow: whenMode === "now",
@@ -1320,6 +1328,7 @@ export function SocialPostModal({
       platforms,
       selectedAccounts,
       content,
+      firstComment,
       media,
       whenMode,
       scheduledFor,
@@ -1412,6 +1421,21 @@ export function SocialPostModal({
     }),
     { video: !!videoItem },
   );
+  // Premier commentaire : fil Instagram, Facebook et LinkedIn seulement
+  const commentPlatforms = getFirstCommentPlatforms(platforms, activeFormats);
+  const commentLimit = getFirstCommentLimit(
+    firstComment,
+    platforms,
+    activeFormats,
+  );
+  const commentErrors = errors
+    .filter(
+      (e) =>
+        e.field === "firstComment" &&
+        e.code !== "comment_too_long" &&
+        isShown(e, attempted),
+    )
+    .map((e) => e.message);
   const contentErrors = errors
     .filter(
       (e) =>
@@ -1474,6 +1498,7 @@ export function SocialPostModal({
       taskId: convertTaskId,
       accountIds: selectedIds,
       content,
+      firstComment,
       media: uploadedMedia.map(
         ({
           id,
@@ -1511,6 +1536,7 @@ export function SocialPostModal({
     convertTaskId,
     selectedIds,
     content,
+    firstComment,
     uploadedMedia,
     whenMode,
     date,
@@ -1958,6 +1984,7 @@ export function SocialPostModal({
         await mutations.update(post.id, {
           accountIds: selectedIds,
           content,
+          firstComment,
           mediaIds,
           scheduledFor,
           ...networkSettings,
@@ -1972,6 +1999,7 @@ export function SocialPostModal({
             : { columnId: columnId || undefined }),
           accountIds: selectedIds,
           content,
+          ...(firstComment.trim() ? { firstComment } : {}),
           mediaIds,
           ...(whenMode === "now" ? { publishNow: true } : { scheduledFor }),
           timezone: SOCIAL_TIMEZONE,
@@ -2172,6 +2200,50 @@ export function SocialPostModal({
                 />
                 <FieldError messages={contentErrors} />
               </section>
+
+              {/* 2 bis. Premier commentaire (fil Instagram, Facebook, LinkedIn) */}
+              {commentPlatforms.length > 0 && (
+                <section className="space-y-2">
+                  <div className="flex items-end justify-between gap-3">
+                    <SectionTitle htmlFor="social-post-first-comment">
+                      Premier commentaire{" "}
+                      <span className="font-normal text-muted-foreground">
+                        (facultatif)
+                      </span>
+                    </SectionTitle>
+                    {commentLimit && firstComment.trim() && (
+                      <span
+                        className={cn(
+                          "text-xs tabular-nums",
+                          commentLimit.over
+                            ? "font-medium text-red-600 dark:text-red-400"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {commentLimit.count} / {commentLimit.max} (
+                        {commentLimit.label})
+                      </span>
+                    )}
+                  </div>
+                  <Textarea
+                    id="social-post-first-comment"
+                    value={firstComment}
+                    onChange={(e) => setFirstComment(e.target.value)}
+                    placeholder="Vos hashtags, un lien…"
+                    className={cn(
+                      "min-h-[72px] resize-y text-sm",
+                      commentLimit?.over &&
+                        "border-red-500 focus-visible:ring-red-500/40",
+                    )}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Publié par votre compte sous le post, juste après sa
+                    publication, sur{" "}
+                    {joinLabels(commentPlatforms.map(getPlatformLabel))}.
+                  </p>
+                  <FieldError messages={commentErrors} />
+                </section>
+              )}
 
               {/* 3. Photos ou vidéo */}
               <section className="space-y-2">

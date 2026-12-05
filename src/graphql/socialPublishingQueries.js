@@ -64,6 +64,7 @@ export const SOCIAL_POST_FRAGMENT = gql`
     boardId
     taskId
     content
+    firstComment
     media {
       ...SocialPostMediaFields
     }
@@ -78,6 +79,8 @@ export const SOCIAL_POST_FRAGMENT = gql`
       publishedAt
       deliveredAs
       storyCount
+      firstCommentStatus
+      firstCommentError
     }
     scheduledFor
     timezone
