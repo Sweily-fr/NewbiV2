@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { toObjectId } from "@/src/lib/security/to-object-id";
 import { isAppTrialEnabled } from "@/src/lib/feature-flags";
+import { planDeLAbonnement } from "@/src/lib/stripe-offres";
 
 const DEFAULT_APP_TRIAL_DAYS = 30;
 
@@ -189,10 +190,11 @@ export async function attachSubscriptionToOrganization({
       .findOne({ referenceId: String(organizationId) });
 
     if (!existingSub) {
-      const planName =
-        subscriptionInfo.metadata?.planName ||
-        sessionMetadata.planName ||
-        "freelance";
+      // Offre lue dans le prix payé ; les métadonnées ne servent que pour
+      // un prix inconnu
+      const planName = await planDeLAbonnement(subscriptionInfo, {
+        parDefaut: sessionMetadata.planName || "freelance",
+      });
 
       const subscriptionData = {
         plan: planName,

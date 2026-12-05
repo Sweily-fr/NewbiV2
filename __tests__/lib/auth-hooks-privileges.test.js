@@ -52,7 +52,13 @@ const memberIds = {
   admin: new ObjectId(),
   viewer: new ObjectId(),
 };
-const state = { plan: "pme", members: [], roles: [], organizations: [] };
+const state = {
+  plan: "pme",
+  status: "active",
+  members: [],
+  roles: [],
+  organizations: [],
+};
 
 const same = (a, b) => String(a) === String(b);
 const db = {
@@ -60,7 +66,9 @@ const db = {
     if (name === "subscription") {
       return {
         findOne: async (q) =>
-          same(q.referenceId, ORG) ? { plan: state.plan } : null,
+          same(q.referenceId, ORG)
+            ? { plan: state.plan, status: state.status }
+            : null,
       };
     }
     if (name === "member") {
@@ -125,6 +133,7 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   state.plan = "pme";
+  state.status = "active";
   state.organizations = [ORG];
   state.members = [
     {
@@ -206,6 +215,30 @@ describe("Pas de rôle plus élevé que le sien", () => {
     getSessionFromCtxMock.mockResolvedValue(sessionOf(users.owner));
     await expect(invite("admin")).resolves.toBeUndefined();
   });
+});
+
+describe("Invitation réservée aux abonnements en cours", () => {
+  // Document créé sans paiement (session Stripe ouverte puis abandonnée) ou
+  // abonnement terminé : sa présence ne suffit pas
+  it.each(["incomplete", "incomplete_expired", "unpaid", "canceled"])(
+    "abonnement « %s » : invitation refusée",
+    async (status) => {
+      state.status = status;
+      getSessionFromCtxMock.mockResolvedValue(sessionOf(users.owner));
+      await expect(invite("member")).rejects.toMatchObject({
+        message: expect.stringMatching(/nécessite un abonnement payant/),
+      });
+    },
+  );
+
+  it.each(["active", "trialing", "past_due"])(
+    "abonnement « %s » : invitation permise",
+    async (status) => {
+      state.status = status;
+      getSessionFromCtxMock.mockResolvedValue(sessionOf(users.owner));
+      await expect(invite("member")).resolves.toBeUndefined();
+    },
+  );
 });
 
 describe("Plafonds de l'offre tenus par le serveur", () => {

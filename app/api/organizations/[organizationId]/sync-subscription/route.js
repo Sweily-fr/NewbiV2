@@ -8,6 +8,7 @@ import {
   withErrorHandler,
 } from "@/src/lib/security";
 import { getAccountActions } from "@/src/lib/organization-roles";
+import { planDeLAbonnement } from "@/src/lib/stripe-offres";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -141,7 +142,10 @@ async function handler(request, { params }) {
     cancelAtPeriodEnd: best.cancel_at_period_end || false,
     updatedAt: new Date(),
   };
-  if (best.metadata?.planName) set.plan = best.metadata.planName;
+  // Offre lue dans le prix payé ; la métadonnée planName ne sert que pour
+  // un prix inconnu
+  const plan = await planDeLAbonnement(best);
+  if (plan) set.plan = plan;
 
   if (existing) {
     // On nettoie un éventuel marqueur de l'outil dev : l'état réel fait foi.
@@ -152,7 +156,7 @@ async function handler(request, { params }) {
   } else {
     await collection.insertOne({
       referenceId: organizationId,
-      plan: best.metadata?.planName || null,
+      plan,
       ...set,
       createdAt: new Date(),
     });

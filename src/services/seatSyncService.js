@@ -4,6 +4,7 @@ import { isAppTrialEnabled } from "../lib/feature-flags.js";
 import { isTrialAppActive } from "../lib/trial-app.js";
 import { withoutCabinetMembers } from "../lib/cabinet-members.js";
 import { planLabel } from "../lib/plans-display.js";
+import { isSubscriptionUsable } from "../lib/subscription-status.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -63,6 +64,14 @@ export class SeatSyncService {
       // pendant le trial 30j, aucun document `subscription` n'existe — le trial
       // vit sur l'organisation. On applique alors les limites du plan freelance.
       let planName = subscription?.plan;
+      // Abonnement jamais payé (« incomplete ») ou terminé : aucune invitation
+      if (subscription && !isSubscriptionUsable(subscription)) {
+        return {
+          canInvite: false,
+          reason: "Aucun abonnement actif. Veuillez souscrire à un plan.",
+          planName: "none",
+        };
+      }
       if (!subscription) {
         let trialActive = false;
         if (isAppTrialEnabled() && ObjectId.isValid(organizationId)) {

@@ -31,6 +31,15 @@ export const DISABLED_AUTH_PATHS = [
   // membre est retiré par un rôle qui gère les membres
   // (/organization/remove-member).
   "/organization/leave",
+  // Souscription par le module Stripe de Better Auth : aucun écran du site
+  // ne s'en sert (les paiements passent par /api/create-org-subscription
+  // et /api/billing/subscribe). La route acceptait des métadonnées libres,
+  // recopiées dans la session Stripe puis lues par le webhook : un
+  // propriétaire payait l'offre d'entrée avec `planName: "entreprise"`, ou
+  // créait un abonnement « incomplete » sans payer. /subscription/success
+  // n'est que le retour de cette route.
+  "/subscription/upgrade",
+  "/subscription/success",
   // Administration Better Auth : aucun écran ni outil ne s'en sert (le
   // back-office est newbi-admin, en lecture seule). Seule la suppression
   // d'un compte reste ouverte au super administrateur.
@@ -152,7 +161,9 @@ export const beforeSignInHook = createAuthMiddleware(async (ctx) => {
   // ── 2. Invitation de membre interdite sans abonnement (essai inclus) ──
   // Pendant l'essai, aucun document `subscription` n'existe (le trial vit sur
   // l'organisation) → on refuse l'invitation. Un plan payant crée un document
-  // `subscription` : on laisse alors passer (limites de sièges gérées ailleurs).
+  // `subscription` : s'il est en cours (actif, essai Stripe, relance de
+  // paiement, résilié mais période payée), on laisse passer (limites de
+  // sièges gérées ailleurs).
   if (ctx.path === "/organization/invite-member") {
     const organizationId =
       ctx.body?.organizationId ||
@@ -168,7 +179,10 @@ export const beforeSignInHook = createAuthMiddleware(async (ctx) => {
         const subscription = await db
           .collection("subscription")
           .findOne({ referenceId: organizationId });
-        hasSubscription = !!subscription;
+        // Un document sans paiement (« incomplete ») ou d'un abonnement
+        // terminé ne compte pas
+        const { isSubscriptionUsable } = await import("./subscription-status");
+        hasSubscription = isSubscriptionUsable(subscription);
       } catch (dbError) {
         seatCheckFailed = true;
         console.error(

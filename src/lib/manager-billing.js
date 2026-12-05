@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { ManagedClientError } from "./managed-client-error.js";
 import { isAppTrialEnabled } from "./feature-flags.js";
 import { countAdditionalSeats } from "./cabinet-members.js";
+import { planDeLAbonnement } from "./stripe-offres.js";
 
 /**
  * Abonnements payés par un gestionnaire (cabinet) pour les espaces de ses
@@ -358,10 +359,9 @@ export async function syncManagedSubscription(
   const period = currentPeriod(stripeSubscription);
   const price = stripeSubscription.items?.data?.[0]?.price;
   const fields = {
-    plan:
-      stripeSubscription.metadata?.planName ||
-      planFromPriceId(price?.id) ||
-      "freelance",
+    plan: await planDeLAbonnement(stripeSubscription, {
+      parDefaut: "freelance",
+    }),
     referenceId,
     stripeCustomerId:
       typeof stripeSubscription.customer === "string"

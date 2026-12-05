@@ -160,6 +160,23 @@ test.describe("Abonnement : un autre compte n'atteint pas « Facturation »", ()
   });
 });
 
+test.describe("Abonnement : souscription par le module Stripe de Better Auth", () => {
+  test.use({ storageState: connecte(COMPTES_CE.facturation.token), erreursConsoleAutorisees: REFUS_CONSOLE });
+
+  // La route acceptait des métadonnées libres, lues ensuite par le webhook
+  // (offre Entreprise au prix de l'offre d'entrée, espace créé sans contrôle
+  // du SIRET) et créait un abonnement « incomplete » sans paiement.
+  test("Le propriétaire lui-même : route fermée (404), rien ne change", async ({ page }) => {
+    await surLeSite(page);
+    const avant = await photoFacturation();
+    const r = await appelAuth(page, "/subscription/upgrade", {
+      corps: { plan: "freelance", referenceId: F, successUrl: "/dashboard", cancelUrl: "/dashboard", metadata: { planName: "entreprise", isNewOrganization: "true" } },
+    });
+    expect(r.statut).toBe(404);
+    expect(await photoFacturation()).toBe(avant);
+  });
+});
+
 test.describe("Abonnement : identifiant d'espace mal formé", () => {
   test.use({ storageState: connecte(COMPTES_CE.facturation.token), erreursConsoleAutorisees: REFUS_CONSOLE });
   test("Chaque route répond 400 ou 403, jamais une erreur serveur", async ({ page }) => {
