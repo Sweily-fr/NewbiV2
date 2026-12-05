@@ -124,6 +124,7 @@ import {
 import { fr } from "date-fns/locale";
 import { TimerDisplay } from "@/app/dashboard/outils/kanban/[id]/components/TimerDisplay";
 import { KanbanCalendarView } from "@/app/dashboard/outils/kanban/[id]/components/KanbanCalendarView";
+import { SocialPostStatusBadge } from "@/app/dashboard/outils/kanban/[id]/components/social/SocialPostBadge";
 import { BoardMembersLookupContext } from "@/src/hooks/useAssignedMembersInfo";
 import { createSearchMatcher } from "@/src/utils/search-text";
 import { sanitizeRichText } from "@/src/utils/sanitize-html";
@@ -1058,6 +1059,25 @@ const PUBLIC_PRIORITY_STYLES = {
   low: { label: "Faible", className: "text-green-500 fill-green-500" },
 };
 
+// Post réseaux sociaux de la page publique -> forme attendue par le badge de
+// l'app (formats story portés par les réglages Instagram / Facebook)
+function toBadgeSocialPost(publicPost) {
+  if (!publicPost) return null;
+  const targets = publicPost.targets || [];
+  const storyFor = (platform) =>
+    targets.some((t) => t.platform === platform && t.format === "story")
+      ? { format: "story" }
+      : null;
+  return {
+    status: publicPost.status,
+    scheduledFor: publicPost.scheduledFor,
+    media: publicPost.hasVideo ? [{ kind: "video" }] : [],
+    targets,
+    instagramSettings: storyFor("instagram"),
+    facebookSettings: storyFor("facebook"),
+  };
+}
+
 // Case vide affichée quand un champ n'est pas renseigné, comme dans l'app
 function EmptyFieldSlot({ icon: Icon }) {
   return (
@@ -1094,6 +1114,10 @@ function PublicTaskCard({ task, onEdit }) {
         PUBLIC_PRIORITY_STYLES.low
       : null;
   const attachmentCount = task.images?.length || 0;
+  const socialPost = useMemo(
+    () => toBadgeSocialPost(task.socialPost),
+    [task.socialPost],
+  );
 
   return (
     <div
@@ -1149,6 +1173,9 @@ function PublicTaskCard({ task, onEdit }) {
         <div className="mt-auto pt-2 sm:pt-3 space-y-1.5">
           {/* Ligne 1: Icônes (description, pièces jointes, checklist) */}
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {/* Post réseaux sociaux (rien si la carte n'en a pas) */}
+            <SocialPostStatusBadge post={socialPost} dueDate={task.dueDate} />
+
             {/* Icône description */}
             {task.description && (
               <Popover>
