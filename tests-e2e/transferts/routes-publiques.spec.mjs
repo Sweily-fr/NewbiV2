@@ -157,10 +157,22 @@ test.describe("Transferts : routes REST publiques, refus avant le stockage", () 
       const t = TRANSFERTS.motDePasse;
       expect(await statut(page, `/api/files/${route}/${id(t)}/${fichier(t)}`, cle(t))).toBe(401);
     });
-    test(`/api/files/${route} : payant non réglé 402`, async ({ page }) => {
-      const t = TRANSFERTS.paiementConsomme;
-      expect(await statut(page, `/api/files/${route}/${id(t)}/${fichier(t)}`, cle(t))).toBe(402);
-    });
+    // Avant paiement, une image ou un PDF a un aperçu (filigrané par défaut) :
+    // seul le téléchargement est refusé. L'aperçu d'une vidéo, d'un son ou
+    // d'une archive reste à 402 (tests de l'API, transfer-preview-range).
+    if (route === "download") {
+      test(`/api/files/${route} : payant non réglé 402`, async ({ page }) => {
+        const t = TRANSFERTS.paiementConsomme;
+        expect(await statut(page, `/api/files/${route}/${id(t)}/${fichier(t)}`, cle(t))).toBe(402);
+      });
+    } else {
+      test(`/api/files/${route} : payant non réglé, aperçu du PDF permis (pas de 402)`, async ({ page }) => {
+        const t = TRANSFERTS.paiementConsomme;
+        // Stockage absent en CI : l'API va jusqu'à R2 (erreur), preuve que le
+        // paiement ne bloque plus l'aperçu
+        expect(await statut(page, `/api/files/${route}/${id(t)}/${fichier(t)}`, cle(t))).not.toBe(402);
+      });
+    }
     test(`/api/files/${route} : expiré ou supprimé 410`, async ({ page }) => {
       for (const t of [TRANSFERTS.expire, TRANSFERTS.supprimeStatut]) {
         expect(await statut(page, `/api/files/${route}/${id(t)}/${fichier(t)}`, cle(t)), t.title).toBe(410);
