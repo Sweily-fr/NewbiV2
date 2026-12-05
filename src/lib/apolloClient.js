@@ -375,8 +375,12 @@ const errorLink = onError(
 
           // Espace de l'onglet qui n'est plus celui de la session (compte
           // changé dans un autre onglet, accès retiré) : rechargement plutôt
-          // qu'un toast répété à chaque polling.
+          // qu'un toast répété à chaque polling. Limité aux pollings de fond
+          // (isBackgroundPoll), qui lisent l'espace de l'onglet : ailleurs ce
+          // refus peut viser l'espace d'une ressource (ex. lien d'un envoi
+          // d'une autre entreprise) et la page affiche « introuvable ».
           if (
+            operation.getContext().isBackgroundPoll &&
             isNotWorkspaceMemberError(errorCode, message) &&
             reloadAfterLostWorkspaceMembership()
           ) {
