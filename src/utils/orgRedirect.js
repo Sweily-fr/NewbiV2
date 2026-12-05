@@ -95,3 +95,48 @@ export function consumeWorkspaceSwitchToast() {
     return null;
   }
 }
+
+// Refus de l'API quand l'en-tête x-organization-id vise un espace dont
+// l'utilisateur de la session n'est pas (ou plus) membre (middleware RBAC).
+const NOT_MEMBER_MESSAGE = "pas membre de l'organisation demandée";
+
+export function isNotWorkspaceMemberError(code, message) {
+  return code === "FORBIDDEN" && !!message?.includes(NOT_MEMBER_MESSAGE);
+}
+
+// Un rechargement au plus par fenêtre de 2 minutes et par onglet : si l'API
+// refuse encore après le rechargement, l'erreur redevient visible au lieu de
+// boucler.
+const MEMBERSHIP_RELOAD_KEY = "workspace_membership_reload_at";
+const MEMBERSHIP_RELOAD_GAP_MS = 120000;
+let membershipReloadStarted = false;
+
+/**
+ * L'onglet interroge un espace qui n'est plus le sien : compte changé dans un
+ * autre onglet (le cookie de session est partagé, l'en-tête de l'onglet garde
+ * l'espace de l'ancien compte) ou retrait de l'espace pendant que la page est
+ * ouverte. Le minuteur flottant, interrogé toutes les 30 s, affichait alors
+ * « Vous n'êtes pas membre de l'organisation demandée » en boucle. On recharge
+ * l'onglet, qui repart de la session et de l'espace actuels.
+ *
+ * Retourne true si le rechargement est lancé (l'erreur n'a pas à être
+ * affichée), false si la garde anti-boucle l'empêche.
+ */
+export function reloadAfterLostWorkspaceMembership() {
+  if (typeof window === "undefined") return false;
+  if (membershipReloadStarted) return true;
+  try {
+    const last = Number(sessionStorage.getItem(MEMBERSHIP_RELOAD_KEY) || 0);
+    if (Date.now() - last < MEMBERSHIP_RELOAD_GAP_MS) return false;
+    sessionStorage.setItem(MEMBERSHIP_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  membershipReloadStarted = true;
+  reloadIntoWorkspace(window.location.pathname, {
+    type: "info",
+    message:
+      "La session a changé (autre compte ou accès à l'espace retiré) : la page a été rechargée.",
+  });
+  return true;
+}
