@@ -81,7 +81,7 @@ jobs:
       site: ${{ steps.choix.outputs.site }}
       api: ${{ steps.choix.outputs.api }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -151,21 +151,21 @@ jobs:
       matrix:
         machine: ${{ fromJSON(needs.plan.outputs.actives) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.plan.outputs.site }}
 
       # NEWBI_API_TOKEN (jeton en lecture seule sur newbi-api) est nécessaire
       # quand newbi-api est privé ; tant qu'il est public, l'accès par défaut suffit.
       - name: Récupérer newbi-api
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: Sweily-fr/newbi-api
           ref: ${{ needs.plan.outputs.api }}
           path: newbi-api
           token: ${{ secrets.NEWBI_API_TOKEN || github.token }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -184,7 +184,7 @@ jobs:
       # un test échoue, et les lancements suivants retéléchargeaient tout.
       - name: Restaurer MongoDB et Chromium
         id: cache-outils
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cache/mongodb-binaries
@@ -194,7 +194,7 @@ jobs:
       # Cache de compilation Next : clé par commit, repris du plus récent.
       - name: Restaurer le cache de compilation du site
         id: cache-build
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .next-e2e-newbi/cache
           key: e2e-build-${{ runner.os }}-${{ github.sha }}
@@ -228,7 +228,7 @@ jobs:
 
       - name: Garder MongoDB et Chromium pour les prochains lancements
         if: ${{ !cancelled() && steps.cache-outils.outputs.cache-hit != 'true' && matrix.machine == 1 }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cache/mongodb-binaries
@@ -237,14 +237,14 @@ jobs:
 
       - name: Garder le cache de compilation du site
         if: ${{ !cancelled() && steps.cache-build.outputs.cache-hit != 'true' && matrix.machine == 1 && hashFiles('.next-e2e-newbi/cache/**') != '' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .next-e2e-newbi/cache
           key: ${{ steps.cache-build.outputs.cache-primary-key }}
 
       - name: Garder les résultats de cette machine
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: resultats-machine-${{ matrix.machine }}
           path: blob-report/
@@ -253,7 +253,7 @@ jobs:
 
       - name: Publier le relevé des pages
         if: ${{ !cancelled() && inputs.inventaire }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: inventaire-machine-${{ matrix.machine }}
           path: tests-e2e/inventaire-resultats/
@@ -267,11 +267,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.plan.outputs.site }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -280,7 +280,7 @@ jobs:
         run: npm ci
 
       - name: Récupérer les résultats des machines
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: resultats-machine-*
           path: blob-report
@@ -294,7 +294,7 @@ jobs:
           E2E_DECLENCHE_PAR: "${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || github.event_name == 'schedule' && 'Suite complète (matin ou soir)' || inputs.declenche_par }}"
 
       - name: Publier le rapport pour l'admin
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-admin
           path: rapport-admin/
@@ -302,7 +302,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Publier le rapport Playwright complet
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rapport-playwright
           path: tests-e2e/rapport-html/
