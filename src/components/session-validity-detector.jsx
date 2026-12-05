@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { authClient } from "@/src/lib/auth-client";
+import { authClient, useSession } from "@/src/lib/auth-client";
+import { reloadIntoWorkspace } from "@/src/utils/orgRedirect";
 
 /**
  * Détecte la révocation distante de la session (limite maxSessions atteinte,
@@ -17,6 +18,16 @@ const FOCUS_CHECK_MIN_GAP_MS = 15000;
 
 export function SessionValidityDetector({ intervalMs = 60000 }) {
   const redirectingRef = useRef(false);
+  // Compte avec lequel cet onglet a été chargé. Le cookie de session est
+  // partagé entre les onglets : une connexion à un autre compte ailleurs change
+  // l'utilisateur des requêtes alors que l'onglet garde l'espace de l'ancien
+  // compte (l'API refuse : « Vous n'êtes pas membre de l'organisation
+  // demandée »).
+  const { data: session } = useSession();
+  const tabUserIdRef = useRef(null);
+  if (!tabUserIdRef.current && session?.user?.id) {
+    tabUserIdRef.current = session.user.id;
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +70,17 @@ export function SessionValidityDetector({ intervalMs = 60000 }) {
           }
         } else if (data?.user) {
           consecutiveNulls = 0;
+          const tabUserId = tabUserIdRef.current;
+          if (tabUserId && data.user.id !== tabUserId) {
+            redirectingRef.current = true;
+            reloadIntoWorkspace(window.location.pathname, {
+              type: "info",
+              message:
+                "Vous vous êtes connecté avec un autre compte dans un autre onglet : la page a été rechargée.",
+            });
+            return;
+          }
+          if (!tabUserId) tabUserIdRef.current = data.user.id;
         }
       } catch {
         // Erreur réseau : ignorer, on retentera à la prochaine itération.

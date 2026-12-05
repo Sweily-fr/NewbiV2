@@ -18,6 +18,10 @@ import createUploadLink from "apollo-upload-client/createUploadLink.mjs";
 import { toast } from "@/src/components/ui/sonner";
 import { authClient } from "@/src/lib/auth-client";
 import { getErrorMessage, isCriticalError } from "@/src/utils/errorMessages";
+import {
+  isNotWorkspaceMemberError,
+  reloadAfterLostWorkspaceMembership,
+} from "@/src/utils/orgRedirect";
 
 // ==================== GARDE ANTI-BOUCLE POUR LES ERREURS AUTH ====================
 let isRedirecting = false;
@@ -368,6 +372,16 @@ const errorLink = onError(
 
           if (processedMessages.has(message)) return;
           processedMessages.add(message);
+
+          // Espace de l'onglet qui n'est plus celui de la session (compte
+          // changé dans un autre onglet, accès retiré) : rechargement plutôt
+          // qu'un toast répété à chaque polling.
+          if (
+            isNotWorkspaceMemberError(errorCode, message) &&
+            reloadAfterLostWorkspaceMembership()
+          ) {
+            return;
+          }
 
           // Document absent de l'espace courant, sur une page qui redirige
           // déjà vers la liste (ResourceNotFound) : typiquement un retour
