@@ -19,6 +19,13 @@ export const CREATE_PURCHASE_INVOICE = gql`
       }
       amountTTC
       currency
+      originalCurrency
+      originalAmountHT
+      originalAmountTVA
+      originalAmountTTC
+      exchangeRate
+      exchangeRateDate
+      exchangeRateSource
       status
       category
       subcategory
@@ -50,6 +57,13 @@ export const UPDATE_PURCHASE_INVOICE = gql`
       }
       amountTTC
       currency
+      originalCurrency
+      originalAmountHT
+      originalAmountTVA
+      originalAmountTTC
+      exchangeRate
+      exchangeRateDate
+      exchangeRateSource
       status
       category
       subcategory
@@ -202,6 +216,14 @@ export const RECONCILE_PURCHASE_INVOICE = gql`
       linkedTransactionIds
       isReconciled
       paymentDate
+      # Facture convertie depuis une autre devise : montants alignés sur le
+      # débit bancaire au rapprochement
+      amountHT
+      amountTVA
+      amountTTC
+      exchangeRate
+      exchangeRateDate
+      exchangeRateSource
     }
   }
 `;

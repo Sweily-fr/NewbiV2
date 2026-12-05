@@ -1453,6 +1453,18 @@ export const GET_PUBLIC_BOARD = gql`
           position
           claudeWorkingSince
           claudeCodingSince
+          socialPost {
+            status
+            scheduledFor
+            hasVideo
+            targets {
+              platform
+              status
+              deliveredAs
+              format
+              storyCount
+            }
+          }
           checklist {
             id
             text
