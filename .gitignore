@@ -67,3 +67,9 @@ e2e/.auth/
 /rapport-admin/
 # Copie de newbi-api récupérée par le workflow tests-e2e.yml
 /newbi-api/
+
+# Fichiers temporaires et copies de sauvegarde : jamais dans le dépôt
+.tmpgrep/
+.pw-*.tmp.config.mjs
+*.backup
+*.bak

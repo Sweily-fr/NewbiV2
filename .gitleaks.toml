@@ -1,0 +1,18 @@
+# Configuration gitleaks (scan de secrets de la CI, ci.yml).
+# Règles par défaut de gitleaks, plus les URI avec identifiants : les règles
+# par défaut ne les voient pas (audit du 05/12/2026).
+[extend]
+useDefault = true
+
+[[rules]]
+id = "uri-avec-identifiants"
+description = "URI de base de données ou de file d'attente avec utilisateur et mot de passe"
+regex = '''(?i)\b(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|rediss?|amqps?)://[^\s:@/'"`<>]+:([^\s@'"`]{3,})@[^\s/'"`]+'''
+secretGroup = 1
+keywords = ["mongodb", "postgres", "mysql", "redis", "amqp"]
+
+  # Exemples de documentation : mot de passe générique ou variable
+  [rules.allowlist]
+  regexes = [
+    '''(?i)^(password|pass|passwd|pwd|pw|motdepasse|mdp|secret|changeme|example|user|x{3,}|\*{3,}|<[^>]*>|\$\{[^}]*\}|\$[A-Za-z_]+|your[-_a-z]*)$''',
+  ]
