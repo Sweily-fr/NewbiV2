@@ -996,12 +996,32 @@ export function PurchaseInvoiceDetailDrawer({
 
   // Justificatif libellé dans une autre devise que la facture (ex. USD converti
   // en EUR par la banque) : on rappelle le montant d'origine à titre indicatif.
-  const receiptCurrencyDiffers = Boolean(
-    invoice?.ocrMetadata?.amountTTC &&
-    invoice?.ocrMetadata?.currency &&
-    normalizeCurrencyCode(invoice.ocrMetadata.currency) !==
-      normalizeCurrencyCode(invoice?.currency),
+  // Facture reçue dans une autre devise et convertie en euros par Newbi :
+  // montant d'origine et taux rappelés (remplace la ligne du justificatif).
+  const convertedFromForeign = Boolean(
+    invoice?.originalCurrency && invoice?.originalAmountTTC,
   );
+  const receiptCurrencyDiffers =
+    !convertedFromForeign &&
+    Boolean(
+      invoice?.ocrMetadata?.amountTTC &&
+      invoice?.ocrMetadata?.currency &&
+      normalizeCurrencyCode(invoice.ocrMetadata.currency) !==
+        normalizeCurrencyCode(invoice?.currency),
+    );
+  const conversionDetail = convertedFromForeign
+    ? invoice.exchangeRateSource === "BANK"
+      ? "selon le débit bancaire"
+      : `taux BCE${
+          invoice.exchangeRateDate
+            ? ` du ${new Date(invoice.exchangeRateDate).toLocaleDateString("fr-FR")}`
+            : ""
+        }${
+          invoice.exchangeRate
+            ? ` (1 ${currencySymbol(invoice.originalCurrency)} = ${String(invoice.exchangeRate).replace(".", ",")} €)`
+            : ""
+        }`
+    : null;
 
   const handleClose = () => {
     onOpenChange(false);
@@ -1599,6 +1619,22 @@ export function PurchaseInvoiceDetailDrawer({
                     {formatAmount(invoice?.amountTTC, invoice?.currency)}
                   </span>
                 </div>
+                {convertedFromForeign && (
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-sm font-normal text-muted-foreground">
+                      Montant d&apos;origine
+                    </span>
+                    <span className="text-sm font-normal text-muted-foreground text-right">
+                      {formatAmount(
+                        invoice.originalAmountTTC,
+                        invoice.originalCurrency,
+                      )}
+                      <span className="block text-xs">
+                        Converti en euros, {conversionDetail}
+                      </span>
+                    </span>
+                  </div>
+                )}
                 {receiptCurrencyDiffers && (
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-normal text-muted-foreground">

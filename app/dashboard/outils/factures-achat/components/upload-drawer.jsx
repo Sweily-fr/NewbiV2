@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PreviewImage } from "@/src/components/ui/preview-image";
 import { useMutation } from "@apollo/client";
+import {
+  currencySymbol,
+  normalizeCurrencyCode,
+} from "@/src/lib/format-currency";
 import { PROCESS_DOCUMENT_OCR } from "@/src/graphql/mutations/ocr";
 import {
   useCreatePurchaseInvoice,
@@ -179,6 +183,9 @@ export function PurchaseInvoiceUploadDrawer({
     // Détail par taux quand le document en mêle plusieurs (≥ 2 lignes)
     vatLines: [],
     amountTTC: "",
+    // Devise lue sur le document : une facture en dollars est convertie en
+    // euros à l'enregistrement (taux BCE du jour de la facture)
+    currency: "EUR",
     category: "OTHER",
     status: "TO_PROCESS",
     paymentMethod: "",
@@ -313,6 +320,9 @@ export function PurchaseInvoiceUploadDrawer({
         : VALID_CATEGORIES.has(f.category)
           ? f.category
           : "OTHER",
+      currency: normalizeCurrencyCode(
+        td.currency || f.currency || totals.currency || "EUR",
+      ),
       status: "TO_PROCESS",
       paymentMethod: "",
     });
@@ -519,6 +529,9 @@ export function PurchaseInvoiceUploadDrawer({
           paymentDate: normalizeDate(editableData.paymentDate) || undefined,
           ...vatInputFromForm(editableData),
           amountTTC: parseFloat(editableData.amountTTC),
+          // Document en dollars (ou autre) : montants envoyés dans sa devise,
+          // l'API les convertit en euros et garde l'origine
+          currency: editableData.currency || "EUR",
           // Sous-catégorie fine (référentiel Transactions) ou code large OCR ;
           // la catégorie large de la facture est dérivée côté API.
           subcategory: editableData.category || undefined,
@@ -1053,11 +1066,19 @@ export function PurchaseInvoiceUploadDrawer({
                 <p className="text-xs text-muted-foreground font-normal uppercase tracking-wide">
                   Montants
                 </p>
+                {editableData.currency && editableData.currency !== "EUR" && (
+                  <p className="text-xs text-muted-foreground rounded-md bg-muted px-3 py-2">
+                    Document en {currencySymbol(editableData.currency)} :
+                    montants à saisir tels qu&apos;ils figurent sur la facture.
+                    Ils seront convertis en euros à l&apos;enregistrement (taux
+                    BCE du jour de la facture, ou débit bancaire lié).
+                  </p>
+                )}
                 <div className="space-y-3">
                   {editableData.vatLines.length >= 2 ? (
                     <VatBreakdownEditor
                       lines={editableData.vatLines}
-                      currency="EUR"
+                      currency={editableData.currency || "EUR"}
                       amountTTC={editableData.amountTTC}
                       onChange={handleVatLinesChange}
                     />
@@ -1094,7 +1115,8 @@ export function PurchaseInvoiceUploadDrawer({
                           TVA
                         </span>
                         <span className="text-sm font-normal">
-                          {editableData.amountTVA || "0.00"} €
+                          {editableData.amountTVA || "0.00"}{" "}
+                          {currencySymbol(editableData.currency)}
                         </span>
                       </div>
                       <AddVatRateButton
