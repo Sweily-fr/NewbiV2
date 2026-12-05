@@ -65,7 +65,7 @@ describe("RegisterForm", () => {
     const user = userEvent.setup();
     const { container } = render(<RegisterForm />);
 
-    await user.type(getPasswordInput(container), "Test1234");
+    await user.type(getPasswordInput(container), "MotDePasseDeTest1");
 
     expect(
       consoleError.mock.calls.some((args) =>

@@ -2,7 +2,7 @@
  * Script de test pour les emails d'abonnement
  * Envoie les nouveaux templates d'emails à une adresse de test
  *
- * Usage: node scripts/test-subscription-emails.js
+ * Usage: node scripts/test-subscription-emails.js <adresse de test>
  */
 
 import { readFileSync } from "fs";
@@ -19,7 +19,15 @@ envFile.split("\n").forEach((line) => {
   }
 });
 
-const TEST_EMAIL = "luffy32291@gmail.com";
+// Adresse de réception : argument de la commande ou TEST_EMAIL, jamais une
+// adresse personnelle en dur dans le dépôt.
+const TEST_EMAIL = process.argv[2] || process.env.TEST_EMAIL;
+if (!TEST_EMAIL) {
+  console.error(
+    "Usage : node scripts/test-subscription-emails.js <adresse de test>",
+  );
+  process.exit(1);
+}
 const resend = new Resend(envVars.RESEND_API_KEY);
 
 async function sendEmail({ to, subject, html }) {
