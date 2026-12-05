@@ -54,6 +54,13 @@ export const GET_PURCHASE_INVOICES = gql`
         }
         amountTTC
         currency
+        originalCurrency
+        originalAmountHT
+        originalAmountTVA
+        originalAmountTTC
+        exchangeRate
+        exchangeRateDate
+        exchangeRateSource
         status
         category
         subcategory
@@ -136,6 +143,13 @@ export const GET_PURCHASE_INVOICE = gql`
       }
       amountTTC
       currency
+      originalCurrency
+      originalAmountHT
+      originalAmountTVA
+      originalAmountTTC
+      exchangeRate
+      exchangeRateDate
+      exchangeRateSource
       status
       category
       subcategory

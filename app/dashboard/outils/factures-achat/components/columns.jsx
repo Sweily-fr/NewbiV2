@@ -385,9 +385,18 @@ export const getColumns = ({
     ),
     cell: ({ row }) => {
       const amount = row.getValue("amountTTC");
+      const { originalCurrency, originalAmountTTC } = row.original;
+      // Facture reçue dans une autre devise : convertie en euros, montant
+      // d'origine rappelé sous le montant
       return (
-        <div className="font-normal">
+        <div className="font-normal min-w-0">
           {formatCurrencyAmount(amount, row.original.currency)}
+          {originalCurrency && originalAmountTTC ? (
+            <div className="text-xs text-muted-foreground truncate">
+              {formatCurrencyAmount(originalAmountTTC, originalCurrency)}{" "}
+              d&apos;origine
+            </div>
+          ) : null}
         </div>
       );
     },
