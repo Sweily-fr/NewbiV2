@@ -280,6 +280,7 @@ const LoginForm = () => {
         const urlParams = new URLSearchParams(window.location.search);
         let invitationId = urlParams.get("invitation");
         let invitationEmail = urlParams.get("email");
+        let invitationToken = urlParams.get("token");
         // Page demandée avant la connexion : chemin interne du site seulement
         const callbackUrl = safeInternalPath(urlParams.get("callbackUrl"));
 
@@ -292,6 +293,7 @@ const LoginForm = () => {
               if (Date.now() - invitation.timestamp < sevenDaysInMs) {
                 invitationId = invitation.invitationId;
                 invitationEmail = invitation.email;
+                invitationToken = invitation.token;
               } else {
                 localStorage.removeItem("pendingInvitation");
               }
@@ -306,7 +308,13 @@ const LoginForm = () => {
         if (invitationId) {
           localStorage.removeItem("pendingInvitation");
           if (/^[0-9a-f]{24}$/i.test(invitationId)) {
-            router.push(invitationPagePath(invitationId, invitationEmail));
+            router.push(
+              invitationPagePath(
+                invitationId,
+                invitationEmail,
+                invitationToken,
+              ),
+            );
             return;
           }
         }
@@ -510,12 +518,15 @@ const LoginForm = () => {
       const urlParams = new URLSearchParams(window.location.search);
       const invitationId = urlParams.get("invitation");
       const invitationEmail = urlParams.get("email");
+      const invitationToken = urlParams.get("token");
       const callbackUrl = safeInternalPath(urlParams.get("callbackUrl"));
 
       // Invitation : acceptée seulement sur sa page, par l'utilisateur
       if (invitationId && /^[0-9a-f]{24}$/i.test(invitationId)) {
         localStorage.removeItem("pendingInvitation");
-        router.push(invitationPagePath(invitationId, invitationEmail));
+        router.push(
+          invitationPagePath(invitationId, invitationEmail, invitationToken),
+        );
         return true;
       }
 

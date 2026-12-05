@@ -209,6 +209,9 @@ export const beforeSignInHook = createAuthMiddleware(async (ctx) => {
   // ── 2 bis. Plafonds de l'offre : rôles, sièges, espaces ──
   await checkPlanLimits(ctx);
 
+  // ── 2 ter. Invitation acceptée : adresse invitée prouvée ──
+  await checkInvitationProof(ctx);
+
   // ── 3. Rôles des espaces : membres, organisation, définition des rôles ──
   await checkOrganizationRoles(ctx);
 
@@ -233,9 +236,52 @@ const MEMBER_MANAGEMENT_PATHS = new Set([
   "/organization/cancel-invitation",
 ]);
 
-async function forbid(message) {
+async function forbid(message, code) {
   const { APIError } = await import("better-auth/api");
-  throw new APIError("FORBIDDEN", { message });
+  throw new APIError("FORBIDDEN", code ? { message, code } : { message });
+}
+
+/**
+ * Accepter une invitation à un espace (/organization/accept-invitation, web
+ * et mobile) : le compte doit avoir prouvé qu'il tient l'adresse invitée,
+ * par le jeton du lien reçu par e-mail (en-tête x-invitation-token) ou par
+ * une adresse vérifiée. Un compte s'utilise sans vérification d'adresse :
+ * sans ce contrôle, connaître l'identifiant d'une invitation suffisait pour
+ * créer un compte à l'adresse invitée et rejoindre l'espace.
+ */
+async function checkInvitationProof(ctx) {
+  if (ctx.path !== "/organization/accept-invitation") return;
+
+  const { getSessionFromCtx } = await import("better-auth/api");
+  const session = await getSessionFromCtx(ctx).catch(() => null);
+  // Pas de session : Better Auth refusera lui-même la requête
+  if (!session?.user?.id) return;
+
+  const {
+    INVITATION_TOKEN_HEADER,
+    INVITATION_PROOF_MESSAGE,
+    hasInvitationProof,
+  } = await import("./invitation-token");
+  let proven = false;
+  try {
+    const { getMongoDb } = await import("./mongodb");
+    proven = await hasInvitationProof({
+      db: await getMongoDb(),
+      user: session.user,
+      invitationId: ctx.body?.invitationId,
+      token:
+        ctx.headers?.get?.(INVITATION_TOKEN_HEADER) ||
+        ctx.request?.headers?.get?.(INVITATION_TOKEN_HEADER) ||
+        null,
+    });
+  } catch (error) {
+    console.error(
+      "❌ [invitation] preuve d'adresse illisible, invitation refusée:",
+      error?.message,
+    );
+  }
+  if (!proven)
+    await forbid(INVITATION_PROOF_MESSAGE, "INVITATION_PROOF_REQUIRED");
 }
 
 function requestedRoles(role) {

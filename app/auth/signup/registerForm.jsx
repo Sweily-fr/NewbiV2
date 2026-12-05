@@ -13,6 +13,7 @@ import { capture, identify } from "@/src/lib/analytics";
 import { trackSignupConversion } from "@/src/utils/trackEvent";
 import { sendAttribution } from "@/src/lib/attribution";
 import { toast } from "@/src/components/ui/sonner";
+import { readInvitationToken } from "@/src/lib/invitation-link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   normalizePartnerCode,
@@ -35,6 +36,8 @@ const RegisterFormContent = ({ onSuccess: onSuccessProp }) => {
   // Récupérer les paramètres d'invitation
   const invitationId = searchParams.get("invitation");
   const invitationEmail = searchParams.get("email");
+  // Jeton du lien reçu par e-mail : prouve au serveur que l'invité l'a reçu
+  const invitationToken = readInvitationToken(searchParams.get("token"));
 
   // Code partenaire : celui de l'adresse, sinon celui gardé depuis l'arrivée
   // sur le site (voir partner-code.js)
@@ -65,7 +68,10 @@ const RegisterFormContent = ({ onSuccess: onSuccessProp }) => {
               const response = await fetch(`/api/invitations/${invitationId}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "accept" }),
+                body: JSON.stringify({
+                  action: "accept",
+                  token: invitationToken,
+                }),
               });
 
               if (response.ok) {
@@ -133,6 +139,7 @@ const RegisterFormContent = ({ onSuccess: onSuccessProp }) => {
               JSON.stringify({
                 invitationId,
                 email: invitationEmail,
+                token: invitationToken,
                 timestamp: Date.now(),
               }),
             );

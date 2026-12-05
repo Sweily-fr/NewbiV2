@@ -31,6 +31,7 @@ import {
   ChartPie,
 } from "lucide-react";
 import { predefinedRoleLabel } from "@/src/lib/role-labels";
+import { readInvitationToken } from "@/src/lib/invitation-link";
 
 const INVITATION_NOT_FOUND =
   "Invitation introuvable : ce lien n'existe pas ou n'est plus valide. Demandez à la personne qui vous a invité de vous en renvoyer un.";
@@ -138,15 +139,29 @@ export default function AcceptInvitationPage() {
     }
   }, [invitationId]);
 
+  // Jeton du lien reçu par e-mail (?token=) : prouve au serveur que l'invité
+  // a bien reçu l'e-mail, pour un compte dont l'adresse n'est pas vérifiée
+  const invitationToken =
+    typeof window !== "undefined"
+      ? readInvitationToken(
+          new URLSearchParams(window.location.search).get("token"),
+        )
+      : null;
+
   // Fonction pour accepter l'invitation
   const handleAcceptInvitation = async () => {
     if (!session?.user) {
       // Vérifier si l'utilisateur existe déjà pour décider de la redirection
       // L'adresse n'est connue que par le lien de l'e-mail (?email=) : sans
       // elle, la page suivante la demande
-      const emailParam = invitation.email
-        ? `&email=${encodeURIComponent(invitation.email)}`
-        : "";
+      // Le jeton du lien suit l'invité jusqu'à l'acceptation
+      const emailParam =
+        (invitation.email
+          ? `&email=${encodeURIComponent(invitation.email)}`
+          : "") +
+        (invitationToken
+          ? `&token=${encodeURIComponent(invitationToken)}`
+          : "");
       if (userExists) {
         // L'utilisateur existe mais n'est pas connecté -> rediriger vers login
         window.location.href = `/auth/login?invitation=${invitationId}${emailParam}`;
@@ -164,7 +179,7 @@ export default function AcceptInvitationPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ action: "accept" }),
+        body: JSON.stringify({ action: "accept", token: invitationToken }),
       });
 
       const result = await response.json();

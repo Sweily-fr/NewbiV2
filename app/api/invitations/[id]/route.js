@@ -100,7 +100,7 @@ async function postHandler(request, { params }) {
   console.log("🔵 POST /api/invitations/[id] - Début");
 
   const { id } = await params;
-  const { action } = await request.json();
+  const { action, token } = await request.json();
 
   // Lien tronqué ou mal formé : introuvable, pas une erreur serveur
   if (!(await import("mongodb")).ObjectId.isValid(id)) {
@@ -167,17 +167,46 @@ async function postHandler(request, { params }) {
       );
     }
 
-    console.log(`📧 Email invitation: ${invitation.email}`);
-    console.log(`📧 Email utilisateur: ${session.user.email}`);
-
     if (invitation.email.toLowerCase() !== session.user.email.toLowerCase()) {
       console.log(
         "❌ L'utilisateur n'est pas le destinataire de cette invitation",
       );
+      // L'adresse invitée n'est pas donnée : connaître l'identifiant d'une
+      // invitation ne doit pas révéler à qui elle est adressée
       return Response.json(
         {
           error: "Vous n'êtes pas le destinataire de cette invitation",
-          details: `Cette invitation a été envoyée à ${invitation.email}, mais vous êtes connecté avec ${session.user.email}`,
+          details: `Cette invitation a été envoyée à une autre adresse que ${session.user.email}. Connectez-vous avec le compte invité.`,
+        },
+        { status: 403 },
+      );
+    }
+
+    // Le compte doit avoir prouvé qu'il tient l'adresse invitée : jeton du
+    // lien reçu par e-mail, ou adresse vérifiée. Un compte s'utilise sans
+    // vérification d'adresse : sans ce contrôle, connaître l'identifiant
+    // d'une invitation suffisait pour créer un compte à l'adresse invitée et
+    // rejoindre l'espace. Le même contrôle est tenu par Better Auth
+    // (auth-hooks.js) pour un appel direct.
+    const {
+      INVITATION_TOKEN_HEADER,
+      INVITATION_PROOF_MESSAGE,
+      hasInvitationProof,
+    } = await import("@/src/lib/invitation-token");
+    const invitationToken = typeof token === "string" ? token : null;
+    if (
+      !(await hasInvitationProof({
+        db: mongoDb,
+        user: session.user,
+        invitationId: id,
+        token: invitationToken,
+      }))
+    ) {
+      return Response.json(
+        {
+          error: "Adresse e-mail à confirmer",
+          details: INVITATION_PROOF_MESSAGE,
+          code: "INVITATION_PROOF_REQUIRED",
         },
         { status: 403 },
       );
@@ -192,8 +221,13 @@ async function postHandler(request, { params }) {
 
     let result;
     try {
+      const acceptHeaders = new Headers(await headers());
+      acceptHeaders.delete(INVITATION_TOKEN_HEADER);
+      if (invitationToken) {
+        acceptHeaders.set(INVITATION_TOKEN_HEADER, invitationToken);
+      }
       result = await auth.api.acceptInvitation({
-        headers: await headers(),
+        headers: acceptHeaders,
         body: { invitationId: id },
       });
     } catch (acceptError) {

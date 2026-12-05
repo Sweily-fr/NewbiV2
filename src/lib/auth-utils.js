@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { NEWBI_EMAIL_FROM } from "./email-from";
 import { resend } from "./resend";
 import { emailTemplates } from "./email-templates";
+import { invitationToken } from "./invitation-token";
 
 /** Durée de validité d'un lien de réactivation */
 export const REACTIVATION_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -553,7 +554,10 @@ async function sendInvitationPush(data) {
 // Fonction pour envoyer un email d'invitation d'organisation
 export async function sendOrganizationInvitationEmail(data) {
   // Construire le lien d'invitation avec les informations de base
-  const inviteLink = `${process.env.NEXT_PUBLIC_BETTER_AUTH_URL || "http://localhost:3000"}/accept-invitation/${data.id}?org=${encodeURIComponent(data.organization.name)}&email=${encodeURIComponent(data.email)}&role=${encodeURIComponent(data.role)}`;
+  // Le jeton prouve, à l'acceptation, que le lien vient bien de cet e-mail
+  // (cf. src/lib/invitation-token.js)
+  const token = invitationToken(data.id, data.email);
+  const inviteLink = `${process.env.NEXT_PUBLIC_BETTER_AUTH_URL || "http://localhost:3000"}/accept-invitation/${data.id}?org=${encodeURIComponent(data.organization.name)}&email=${encodeURIComponent(data.email)}&role=${encodeURIComponent(data.role)}${token ? `&token=${encodeURIComponent(token)}` : ""}`;
 
   try {
     // Envoyer l'email d'invitation via Resend
