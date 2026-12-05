@@ -1164,7 +1164,9 @@ export const stripePlugin = stripe({
 
         // Achat de crédits de prospection remboursé ou contesté : ses
         // crédits sortent du solde (sans effet sur les autres paiements).
-        // Opération idempotente : pas de déduplication par événement.
+        // Paiement d'abonnement remboursé ou contesté : commission
+        // partenaire annulée. Opérations idempotentes : pas de
+        // déduplication par événement.
         case "charge.refunded":
         case "charge.dispute.created": {
           try {
@@ -1185,6 +1187,35 @@ export const stripePlugin = stripe({
             console.error(
               `❌ [STRIPE WEBHOOK] Remboursement de crédits de prospection non traité:`,
               refundError,
+            );
+          }
+          // Paiement d'abonnement remboursé ou contesté : la commission du
+          // partenaire qui avait apporté ce client est annulée
+          try {
+            const { mongoDb } = await import("./mongodb.js");
+            const { handlePartnerCommissionRefund } =
+              await import("./partner-referral.js");
+            const commission = await handlePartnerCommissionRefund(
+              mongoDb,
+              event,
+            );
+            if (commission?.wasPaid) {
+              console.warn(
+                `⚠️ [STRIPE WEBHOOK] Commission partenaire ${commission.commissionId} annulée alors qu'elle était déjà versée (paiement remboursé ou contesté) : solde du partenaire à vérifier`,
+              );
+            } else if (commission?.partial) {
+              console.warn(
+                `⚠️ [STRIPE WEBHOOK] Remboursement partiel : commission partenaire ${commission.commissionId} laissée, à traiter à la main`,
+              );
+            } else if (commission?.cancelled) {
+              console.log(
+                `✅ [STRIPE WEBHOOK] Commission partenaire ${commission.commissionId} annulée (paiement remboursé ou contesté)`,
+              );
+            }
+          } catch (commissionError) {
+            console.error(
+              `❌ [STRIPE WEBHOOK] Commission partenaire non annulée:`,
+              commissionError,
             );
           }
           break;
